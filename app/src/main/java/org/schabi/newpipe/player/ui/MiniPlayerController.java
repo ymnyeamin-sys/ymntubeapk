@@ -181,6 +181,8 @@ public final class MiniPlayerController implements DefaultLifecycleObserver {
     /**
      * While the full player is open it must cover the whole screen, otherwise the Home screen
      * (category chips, feed) shows through the strip where the bottom navigation used to be.
+     *
+     * @param covers whether the full player should cover the Home screen
      */
     private void setPlayerCoversApp(final boolean covers) {
         final ViewGroup.LayoutParams params = playerSheet.getLayoutParams();

@@ -358,6 +358,8 @@ public class MainActivity extends AppCompatActivity {
     /**
      * Hides or restores the Home feed chrome while the user scrolls.
      * The content area expands into the space released by the toolbar and bottom navigation.
+     *
+     * @param hidden whether the Home toolbar and bottom navigation should be hidden
      */
     public void setHomeChromeHidden(final boolean hidden) {
         if (mainBinding == null || toolbarLayoutBinding == null

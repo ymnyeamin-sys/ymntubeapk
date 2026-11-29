@@ -41,20 +41,18 @@ class MainPlayerGestureListener(
                 fullscreenSwipeHandled = false
                 touchStartX = event.x
                 touchStartY = event.y
-                v.parent?.requestDisallowInterceptTouchEvent(playerUi.isFullscreen)
+                val inCenter = touchStartX in
+                    (binding.root.width / 3f)..(binding.root.width * 2f / 3f)
+                // Reserve center swipes for the player before the BottomSheet can intercept them.
+                v.parent?.requestDisallowInterceptTouchEvent(playerUi.isFullscreen || inCenter)
             }
 
             MotionEvent.ACTION_MOVE -> {
                 val deltaX = abs(event.x - touchStartX)
-                val deltaY = event.y - touchStartY
+                val deltaY = abs(event.y - touchStartY)
                 val inCenter = touchStartX in
                     (binding.root.width / 3f)..(binding.root.width * 2f / 3f)
-                val isFullscreenSwipe = if (playerUi.isFullscreen) {
-                    deltaY > 3
-                } else {
-                    deltaY < -3
-                }
-                if (inCenter && isFullscreenSwipe && abs(deltaY) > deltaX) {
+                if (inCenter && deltaY > deltaX) {
                     v.parent?.requestDisallowInterceptTouchEvent(true)
                 }
             }
@@ -67,11 +65,8 @@ class MainPlayerGestureListener(
                 v.parent?.requestDisallowInterceptTouchEvent(false)
             }
         }
-        return when (event.action) {
-            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> true
-            MotionEvent.ACTION_UP -> false
-            else -> true
-        }
+        // Keep the entire MotionEvent stream so GestureDetector can complete onScroll/onFling.
+        return true
     }
 
     override fun onSingleTapConfirmed(e: MotionEvent): Boolean {

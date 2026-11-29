@@ -727,7 +727,11 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
                 && binding.playbackControlRoot.getVisibility() == View.VISIBLE;
     }
 
-    /** Enables or disables the compact in-app mini-player interaction mode. */
+    /**
+     * Enables or disables the compact in-app mini-player interaction mode.
+     *
+     * @param mini whether compact mini-player mode is active
+     */
     public void setMiniPlayerMode(final boolean mini) {
         miniPlayerMode = mini;
         controlsVisibilityHandler.removeCallbacksAndMessages(null);

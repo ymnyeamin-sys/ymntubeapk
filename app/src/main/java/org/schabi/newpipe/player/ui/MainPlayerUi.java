@@ -318,7 +318,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         binding.topControls.setClickable(true);
         binding.topControls.setFocusable(true);
 
-        binding.metadataView.setVisibility(isFullscreen ? View.GONE : View.VISIBLE);
+        binding.metadataView.setVisibility(View.GONE);
 
         // Reset workaround changes from popup player
         binding.audioTrackTextView.setMaxWidth(Integer.MAX_VALUE);
@@ -957,7 +957,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         }
         fragmentListener.onFullscreenStateChanged(isFullscreen);
 
-        binding.metadataView.setVisibility(isFullscreen ? View.GONE : View.VISIBLE);
+        binding.metadataView.setVisibility(View.GONE);
         binding.playerCloseButton.setVisibility(isFullscreen ? View.GONE : View.VISIBLE);
         setupScreenRotationButton();
     }

@@ -403,6 +403,8 @@ public class MainActivity extends AppCompatActivity {
                                               @NonNull final android.content.res.Configuration
                                                       newConfig) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        inPictureInPicture = isInPictureInPictureMode;
+        refreshPlayerSheetChrome();
         final Fragment player = getSupportFragmentManager()
                 .findFragmentById(R.id.fragment_player_holder);
         if (player instanceof org.schabi.newpipe.fragments.detail.VideoDetailFragment) {
@@ -414,6 +416,7 @@ public class MainActivity extends AppCompatActivity {
     // ---- Player page chrome and the in-app floating mini player ----
 
     private boolean miniMode;
+    private boolean inPictureInPicture;
     private float miniTx;
     private float miniTy;
     private int miniVisualW;
@@ -436,6 +439,11 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         setupMiniPlayerOverlay();
+        playerHolder.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> {
+            if (miniMode) {
+                placeMiniPlayer();
+            }
+        });
         // Restoring the sheet state (e.g. after leaving fullscreen, which recreates the
         // activity) does not call the callback, so apply the chrome for the current state.
         playerHolder.post(() -> applyPlayerSheetChrome(behavior.getState()));
@@ -461,17 +469,31 @@ public class MainActivity extends AppCompatActivity {
             final ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) params;
             final boolean landscape = getResources().getConfiguration().orientation
                     == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+            final int rootHeight = mainBinding.getRoot().getHeight();
             final int toolbarHeight = toolbarLayoutBinding.getRoot().getHeight() > 0
                     ? toolbarLayoutBinding.getRoot().getHeight() : dpToPx(48);
+            // The bottom sheet behavior already pushes the sheet down by
+            // (parent height - sheet height), so the space for the header is made by
+            // shortening the sheet. A top margin would be added on top of that (a gap).
+            final boolean belowHeader = expanded && !landscape && !inPictureInPicture
+                    && rootHeight > toolbarHeight;
+            final int height = belowHeader ? rootHeight - toolbarHeight
+                    : ViewGroup.LayoutParams.MATCH_PARENT;
             final int bottom = expanded ? 0 : dpToPx(56);
-            // In fullscreen (landscape) the player page owns the whole screen
-            final int top = expanded && !landscape ? toolbarHeight : 0;
-            if (margins.bottomMargin != bottom || margins.topMargin != top) {
+            if (margins.bottomMargin != bottom || margins.topMargin != 0
+                    || margins.height != height) {
                 margins.bottomMargin = bottom;
-                margins.topMargin = top;
+                margins.topMargin = 0;
+                margins.height = height;
                 holder.setLayoutParams(margins);
             }
         }
+    }
+
+    /** Re-applies the player page layout for the current bottom sheet state. */
+    public void refreshPlayerSheetChrome() {
+        applyPlayerSheetChrome(BottomSheetBehavior.from(mainBinding.fragmentPlayerHolder)
+                .getState());
     }
 
     private org.schabi.newpipe.fragments.detail.VideoDetailFragment getVideoDetailFragment() {
@@ -534,6 +556,7 @@ public class MainActivity extends AppCompatActivity {
         miniTx = screenW - miniVisualW - dpToPx(12);
         miniTy = screenH - miniVisualH - dpToPx(56 + 12);
         placeMiniPlayer();
+        holder.post(this::placeMiniPlayer);
         overlay.setVisibility(View.VISIBLE);
         overlay.bringToFront();
         updateMiniPlayPauseIcon();
@@ -569,8 +592,9 @@ public class MainActivity extends AppCompatActivity {
     private void placeMiniPlayer() {
         final View holder = mainBinding.fragmentPlayerHolder;
         final View overlay = findViewById(R.id.floating_mini_overlay);
-        holder.setTranslationX(miniTx);
-        holder.setTranslationY(miniTy);
+        // The bottom sheet behavior decides the sheet's own top/left, so move relative to it.
+        holder.setTranslationX(miniTx - holder.getLeft());
+        holder.setTranslationY(miniTy - holder.getTop());
         overlay.setTranslationX(miniTx);
         overlay.setTranslationY(miniTy);
     }

@@ -1659,14 +1659,6 @@ public final class VideoDetailFragment
         binding.detailContentRootLayout.setVisibility(visibility);
         binding.viewPager.setVisibility(visibility);
         binding.tabLayout.setVisibility(visibility);
-        final View holder = activity.findViewById(R.id.fragment_player_holder);
-        if (holder != null && holder.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
-            final ViewGroup.MarginLayoutParams margins =
-                    (ViewGroup.MarginLayoutParams) holder.getLayoutParams();
-            margins.topMargin = pip ? 0 : Math.round(
-                    48 * getResources().getDisplayMetrics().density);
-            holder.setLayoutParams(margins);
-        }
         if (pip && isPlayerAvailable()) {
             player.UIs().get(MainPlayerUi.class).ifPresent(ui -> ui.hideControls(0, 0));
         }
@@ -1721,7 +1713,7 @@ public final class VideoDetailFragment
             }
             marginParams.bottomMargin = FullscreenLayoutPolicy.playerBottomMargin(
                     true, fullscreenPlayerBottomMargin);
-            marginParams.topMargin = 0;
+            marginParams.height = ViewGroup.LayoutParams.MATCH_PARENT;
             playerHolderView.setLayoutParams(marginParams);
             requestOrientationSafely(FullscreenLayoutPolicy.requestedOrientation(
                     true, fullscreenRequestedOrientation));
@@ -1741,9 +1733,10 @@ public final class VideoDetailFragment
             }
             marginParams.bottomMargin = FullscreenLayoutPolicy.playerBottomMargin(
                     false, fullscreenPlayerBottomMargin);
-            marginParams.topMargin = Math.round(
-                    48 * getResources().getDisplayMetrics().density);
             playerHolderView.setLayoutParams(marginParams);
+            if (activity instanceof MainActivity) {
+                ((MainActivity) activity).refreshPlayerSheetChrome();
+            }
             fullscreenChromeStateCaptured = false;
             requestOrientationSafely(FullscreenLayoutPolicy.requestedOrientation(
                     false, fullscreenRequestedOrientation));
@@ -2600,11 +2593,8 @@ public final class VideoDetailFragment
         final int peekHeight = getResources().getDimensionPixelSize(R.dimen.mini_player_height);
         final ViewGroup holder = requireActivity().findViewById(R.id.fragment_holder);
         final int newBottomPadding;
-        if (showMore) {
-            newBottomPadding = 0;
-        } else {
-            newBottomPadding = peekHeight;
-        }
+        // The old bottom mini player is gone, so no space has to be reserved for it anymore
+        newBottomPadding = 0;
         if (holder.getPaddingBottom() == newBottomPadding) {
             return;
         }

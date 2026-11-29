@@ -134,7 +134,10 @@ public class MainActivity extends AppCompatActivity {
         mainBinding = ActivityMainBinding.inflate(getLayoutInflater());
         toolbarLayoutBinding = mainBinding.toolbarLayout;
         setContentView(mainBinding.getRoot());
-        YmnUpdateManager.check(this);
+        if (savedInstanceState == null) {
+            // Fullscreen recreates the activity; don't re-check/re-prompt on every recreation.
+            YmnUpdateManager.check(this);
+        }
         initializeWebViewAfterFirstDraw();
         setupPlayerSheetChrome();
 
@@ -351,6 +354,8 @@ public class MainActivity extends AppCompatActivity {
     /**
      * Hides or restores the Home feed chrome while the user scrolls.
      * The content area expands into the space released by the toolbar and bottom navigation.
+     *
+     * @param hidden whether the Home toolbar and bottom navigation should be hidden
      */
     public void setHomeChromeHidden(final boolean hidden) {
         if (mainBinding == null || toolbarLayoutBinding == null

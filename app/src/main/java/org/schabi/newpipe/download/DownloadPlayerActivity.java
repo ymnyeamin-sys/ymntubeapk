@@ -35,6 +35,7 @@ import org.schabi.newpipe.util.ThemeHelper;
 
 public class DownloadPlayerActivity extends AppCompatActivity {
     private static final String TAG = "DownloadPlayerActivity";
+    private static final String STATE_POSITION = "download_player.position";
 
     private Uri mediaUri;
     private PlayerView playerView;
@@ -46,6 +47,9 @@ public class DownloadPlayerActivity extends AppCompatActivity {
     protected void onCreate(final Bundle savedInstanceState) {
         ThemeHelper.setTheme(this, ServiceHelper.getSelectedServiceId(this));
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) {
+            playbackPosition = savedInstanceState.getLong(STATE_POSITION, 0);
+        }
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         setContentView(R.layout.activity_download_player);
         enterFullscreen();
@@ -59,6 +63,13 @@ public class DownloadPlayerActivity extends AppCompatActivity {
 
         playerView = findViewById(R.id.download_player_view);
         findViewById(R.id.download_player_back).setOnClickListener(view -> finish());
+    }
+
+    @Override
+    protected void onSaveInstanceState(final Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putLong(STATE_POSITION,
+                player != null ? player.getCurrentPosition() : playbackPosition);
     }
 
     @Override
@@ -145,7 +156,9 @@ public class DownloadPlayerActivity extends AppCompatActivity {
     private void releasePlayer() {
         if (player != null) {
             playbackPosition = player.getCurrentPosition();
-            playerView.setPlayer(null);
+            if (playerView != null) {
+                playerView.setPlayer(null);
+            }
             player.release();
             player = null;
         }

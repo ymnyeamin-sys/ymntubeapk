@@ -38,9 +38,19 @@ object CoilHelper {
 
     fun loadAvatar(
         target: ImageView,
-        images: List<Image>
+        images: List<Image>?
     ) {
-        loadImageDefault(target, images, R.drawable.placeholder_person)
+        // Extractors can occasionally return null entries or malformed image metadata.
+        // Avatar rendering must never prevent a video card from being displayed.
+        val avatarUrl = images.orEmpty().asSequence()
+            .filterNotNull()
+            .mapNotNull { image ->
+                runCatching { image.url }
+                    .getOrNull()
+                    ?.takeIf { it.isNotBlank() }
+            }
+            .firstOrNull()
+        loadImageDefault(target, avatarUrl, R.drawable.placeholder_person)
     }
 
     fun loadAvatar(

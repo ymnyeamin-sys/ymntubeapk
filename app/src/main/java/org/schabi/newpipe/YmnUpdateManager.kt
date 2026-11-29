@@ -10,7 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
-import android.view.View
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -52,7 +52,7 @@ object YmnUpdateManager {
 
                     activity.runOnUiThread {
                         if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
-                        showUpdatePrompt(activity, version, notes, force, url, hash)
+                        showUpdatePrompt(activity, version, code, notes, force, url, hash)
                     }
                 }
             } catch (_: Exception) {
@@ -64,73 +64,70 @@ object YmnUpdateManager {
     private fun showUpdatePrompt(
         activity: MainActivity,
         version: String,
+        versionCode: Int,
         notes: String,
         force: Boolean,
         url: String,
         hash: String
     ) {
-        val content = LinearLayout(activity).apply {
+        val card = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(activity, 22), dp(activity, 18), dp(activity, 22), dp(activity, 8))
-            background = rounded(Color.WHITE, 24, Color.TRANSPARENT)
+            setPadding(dp(activity, 22), dp(activity, 22), dp(activity, 22), dp(activity, 20))
+            background = rounded(Color.rgb(15, 17, 19), 20, Color.TRANSPARENT)
         }
 
-        val hero = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(activity, 18), dp(activity, 22), dp(activity, 18), dp(activity, 22))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(18, 128, 105), Color.rgb(13, 82, 92))
-            ).apply { cornerRadius = dp(activity, 18).toFloat() }
-        }
-        hero.addView(label(activity, "✦  Y M N T U B E", 12, Color.rgb(204, 255, 237), true))
-        hero.addView(label(activity, "A fresh update is here", 21, Color.WHITE, true).apply {
-            setPadding(0, dp(activity, 9), 0, dp(activity, 3))
-        })
-        hero.addView(label(activity, "Version $version", 14, Color.rgb(221, 255, 246), false))
-        content.addView(hero)
-
-        content.addView(label(activity, "What's new", 16, Color.rgb(30, 42, 48), true).apply {
-            setPadding(0, dp(activity, 18), 0, dp(activity, 6))
-        })
-        content.addView(label(
+        card.addView(label(
             activity,
-            notes.ifBlank { "Performance improvements and bug fixes." },
+            "Update mode: ${if (force) "MUST" else "OPTIONAL"}",
             14,
-            Color.rgb(91, 103, 110),
-            false
-        ))
-        content.addView(label(
-            activity,
-            if (force) "This update is required to continue using YmnTube."
-            else "Update now to enjoy the latest improvements.",
-            12,
-            Color.rgb(18, 128, 105),
+            Color.rgb(130, 235, 200),
             true
-        ).apply { setPadding(0, dp(activity, 14), 0, 0) })
+        ).apply { setPadding(0, 0, 0, dp(activity, 14)) })
 
-        val builder = AlertDialog.Builder(activity)
-            .setView(content)
-            .setPositiveButton("Update now") { _, _ -> download(activity, url, hash) }
+        card.addView(label(
+            activity,
+            "Version: $version (Code $versionCode)",
+            17,
+            Color.WHITE,
+            true
+        ).apply { setPadding(0, 0, 0, dp(activity, 14)) })
+
+        card.addView(label(
+            activity,
+            "Update reason: ${notes.ifBlank { "Performance improvements and bug fixes." }}",
+            14,
+            Color.rgb(215, 220, 224),
+            false
+        ).apply { setPadding(0, 0, 0, dp(activity, 22)) })
+
+        val dialog = AlertDialog.Builder(activity)
+            .setView(card)
             .setCancelable(!force)
-        if (!force) builder.setNegativeButton("Not now", null)
+            .create()
 
-        val dialog = builder.create()
+        val updateButton = Button(activity).apply {
+            text = "Update"
+            isAllCaps = false
+            textSize = 15f
+            setTextColor(Color.rgb(8, 25, 20))
+            background = rounded(Color.rgb(110, 235, 190), 12, Color.TRANSPARENT)
+            minHeight = dp(activity, 48)
+            setOnClickListener {
+                dialog.dismiss()
+                download(activity, url, hash)
+            }
+        }
+        card.addView(updateButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(activity, 48)
+        ))
+
         dialog.setOnShowListener {
             dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
             dialog.window?.setLayout(
                 (activity.resources.displayMetrics.widthPixels * 0.90f).toInt(),
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
-                setTextColor(Color.rgb(18, 128, 105))
-                isAllCaps = false
-            }
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.apply {
-                setTextColor(Color.rgb(110, 120, 125))
-                isAllCaps = false
-            }
         }
         dialog.show()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
@@ -138,14 +135,7 @@ object YmnUpdateManager {
             (activity.resources.displayMetrics.widthPixels * 0.90f).toInt(),
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
-            setTextColor(Color.rgb(18, 128, 105))
-            isAllCaps = false
-        }
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.apply {
-            setTextColor(Color.rgb(110, 120, 125))
-            isAllCaps = false
-        }
+        dialog.setCanceledOnTouchOutside(!force)
     }
 
     private fun download(activity: MainActivity, url: String, expectedHash: String) {

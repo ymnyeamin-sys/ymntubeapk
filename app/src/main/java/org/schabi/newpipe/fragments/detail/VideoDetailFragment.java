@@ -1598,8 +1598,20 @@ public final class VideoDetailFragment
         }
     }
 
+    private void requestOrientationSafely(final int orientation) {
+        if (activity == null || activity.getRequestedOrientation() == orientation) {
+            return;
+        }
+        try {
+            activity.setRequestedOrientation(orientation);
+        } catch (final IllegalStateException e) {
+            // e.g. "Only fullscreen opaque activities can request orientation" on Android 8.0
+            Log.w(TAG, "Unable to change requested orientation", e);
+        }
+    }
+
     private void applyFullscreenChrome(final boolean fullscreen) {
-        if (activity == null) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
             return;
         }
 
@@ -1649,11 +1661,8 @@ public final class VideoDetailFragment
                     true, fullscreenPlayerBottomMargin);
             marginParams.topMargin = 0;
             playerHolderView.setLayoutParams(marginParams);
-            final int fullscreenOrientation = FullscreenLayoutPolicy.requestedOrientation(
-                    true, fullscreenRequestedOrientation);
-            if (activity.getRequestedOrientation() != fullscreenOrientation) {
-                activity.setRequestedOrientation(fullscreenOrientation);
-            }
+            requestOrientationSafely(FullscreenLayoutPolicy.requestedOrientation(
+                    true, fullscreenRequestedOrientation));
         } else if (fullscreenChromeStateCaptured) {
             toolbar.setVisibility(FullscreenLayoutPolicy.chromeVisibility(
                     false, fullscreenToolbarVisibility));
@@ -1674,11 +1683,8 @@ public final class VideoDetailFragment
                     48 * getResources().getDisplayMetrics().density);
             playerHolderView.setLayoutParams(marginParams);
             fullscreenChromeStateCaptured = false;
-            final int restoredOrientation = FullscreenLayoutPolicy.requestedOrientation(
-                    false, fullscreenRequestedOrientation);
-            if (activity.getRequestedOrientation() != restoredOrientation) {
-                activity.setRequestedOrientation(restoredOrientation);
-            }
+            requestOrientationSafely(FullscreenLayoutPolicy.requestedOrientation(
+                    false, fullscreenRequestedOrientation));
         }
     }
 
@@ -2105,7 +2111,10 @@ public final class VideoDetailFragment
     public void onFullscreenStateChanged(final boolean fullscreen) {
         applyFullscreenChrome(fullscreen);
         setupBrightness();
-        if (!isPlayerAndPlayerServiceAvailable()
+        // getRoot() is the player's root view, not this fragment's view: while the activity is
+        // being recreated for the new orientation, the fragment's binding is already null.
+        if (binding == null || getView() == null
+                || !isPlayerAndPlayerServiceAvailable()
                 || player.UIs().get(MainPlayerUi.class).isEmpty()
                 || getRoot().map(View::getParent).isEmpty()) {
             return;
@@ -2137,7 +2146,10 @@ public final class VideoDetailFragment
         // from landscape to portrait every time.
         // Just turn on fullscreen mode in landscape orientation
         // or portrait & unlocked global orientation
-        final boolean isLandscape = DeviceUtils.isLandscape(requireContext());
+        if (activity == null || !isAdded() || !isPlayerAvailable()) {
+            return;
+        }
+        final boolean isLandscape = DeviceUtils.isLandscape(activity);
         if (DeviceUtils.isTv(activity) || DeviceUtils.isTablet(activity)
                 && (!globalScreenOrientationLocked(activity) || isLandscape)) {
             player.UIs().get(MainPlayerUi.class).ifPresent(MainPlayerUi::toggleFullscreen);
@@ -2241,7 +2253,7 @@ public final class VideoDetailFragment
     // Listener implementation
     @Override
     public void hideSystemUiIfNeeded() {
-        if (isFullscreen()
+        if (bottomSheetBehavior != null && isFullscreen()
                 && bottomSheetBehavior.getState() == BottomSheetBehavior.STATE_EXPANDED) {
             hideSystemUi();
         }

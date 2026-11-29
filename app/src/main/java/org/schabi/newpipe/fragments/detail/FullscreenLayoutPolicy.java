@@ -17,7 +17,20 @@ final class FullscreenLayoutPolicy {
 
     static int requestedOrientation(final boolean fullscreen,
                                    final int originalOrientation) {
-        return fullscreen ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                : originalOrientation;
+        if (fullscreen) {
+            return ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+        }
+        // The orientation captured on entering fullscreen can already be a landscape one when
+        // the fragment was recreated while fullscreen. Restoring it would leave the app stuck in
+        // landscape after leaving fullscreen, so fall back to the app's portrait default.
+        return isLandscape(originalOrientation)
+                ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : originalOrientation;
+    }
+
+    private static boolean isLandscape(final int orientation) {
+        return orientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                || orientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                || orientation == ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+                || orientation == ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE;
     }
 }

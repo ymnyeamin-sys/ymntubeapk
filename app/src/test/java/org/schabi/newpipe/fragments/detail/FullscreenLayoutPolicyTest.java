@@ -26,4 +26,17 @@ public class FullscreenLayoutPolicyTest {
                 FullscreenLayoutPolicy.requestedOrientation(
                         false, ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
     }
+
+    @Test
+    public void exitingFullscreenNeverRestoresALandscapeOrientation() {
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+                FullscreenLayoutPolicy.requestedOrientation(
+                        false, ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE));
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+                FullscreenLayoutPolicy.requestedOrientation(
+                        false, ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE));
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
+                FullscreenLayoutPolicy.requestedOrientation(
+                        false, ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
+    }
 }

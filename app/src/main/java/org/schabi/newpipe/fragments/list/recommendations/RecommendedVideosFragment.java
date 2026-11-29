@@ -476,6 +476,9 @@ public class RecommendedVideosFragment extends BaseListInfoFragment<InfoItem, Ho
      * so on) so that the feed mixes all the sources, like YouTube does. Skips duplicates, videos
      * the user has already watched, shorts (they have their own tab) and everything that is not
      * a video.
+     *
+     * @param batches source result batches to interleave
+     * @return a deduplicated list of video items in interleaved source order
      */
     private List<InfoItem> mergeBatches(final Object[] batches) {
         final List<InfoItem> result = new ArrayList<>();

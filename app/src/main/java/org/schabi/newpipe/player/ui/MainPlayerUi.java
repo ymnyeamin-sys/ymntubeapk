@@ -24,6 +24,7 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.KeyEvent;
@@ -90,6 +91,8 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     private static final int DETAIL_TITLE_TEXT_SIZE_TABLET = 15; // sp
 
     private boolean isFullscreen = false;
+    private static final long FULLSCREEN_REENTRY_GUARD_MS = 1500;
+    private long lastFullscreenExitMs = -FULLSCREEN_REENTRY_GUARD_MS;
     private boolean isVerticalVideo = false;
     private boolean fragmentIsVisible = false;
 
@@ -944,6 +947,9 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         }
 
         isFullscreen = !isFullscreen;
+        if (!isFullscreen) {
+            lastFullscreenExitMs = SystemClock.elapsedRealtime();
+        }
         setupFullscreenButton();
         if (isFullscreen) {
             // Android needs tens milliseconds to send new insets but a user is able to see
@@ -972,8 +978,13 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
 
     public void checkLandscape() {
         // check if landscape is correct
+        // The screen is still landscape for a moment after leaving fullscreen (the portrait
+        // rotation is asynchronous); re-entering here would flip-flop the orientation.
+        final boolean justExitedFullscreen = SystemClock.elapsedRealtime()
+                - lastFullscreenExitMs < FULLSCREEN_REENTRY_GUARD_MS;
         final boolean videoInLandscapeButNotInFullscreen = isLandscape()
                 && !isFullscreen
+                && !justExitedFullscreen
                 && !player.isAudioOnly();
         final boolean notPaused = player.getCurrentState() != STATE_COMPLETED
                 && player.getCurrentState() != STATE_PAUSED;

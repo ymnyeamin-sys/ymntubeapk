@@ -104,6 +104,7 @@
 
         <activity
             android:name=".download.DownloadPlayerActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"
             android:label="@string/downloads_title"
             android:screenOrientation="sensorLandscape" />

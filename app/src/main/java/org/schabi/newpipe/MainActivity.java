@@ -151,6 +151,19 @@ public class MainActivity extends AppCompatActivity {
         setupMainNavigation();
         getSupportFragmentManager().addOnBackStackChangedListener(
                 this::updateMainNavigationSelection);
+        getSupportFragmentManager().registerFragmentLifecycleCallbacks(
+                new FragmentManager.FragmentLifecycleCallbacks() {
+                    @Override
+                    public void onFragmentResumed(@NonNull final FragmentManager fm,
+                                                  @NonNull final Fragment fragment) {
+                        super.onFragmentResumed(fm, fragment);
+                        if (miniMode && fragment.getId() == R.id.fragment_holder) {
+                            // FragmentContainerView may be reordered while a page is attached.
+                            // Re-apply z-order after its view has completed the navigation transition.
+                            mainBinding.getRoot().post(MainActivity.this::keepMiniPlayerOverlayOnTop);
+                        }
+                    }
+                }, false);
         if (getSupportFragmentManager().getBackStackEntryCount() == 0) {
             if (getIntent() != null
                     && getIntent().hasExtra(EXTRA_MAIN_NAVIGATION_DESTINATION)) {
@@ -378,10 +391,15 @@ public class MainActivity extends AppCompatActivity {
         if (!miniMode || mainBinding == null || toolbarLayoutBinding == null) {
             return;
         }
+        final View playerHolder = mainBinding.fragmentPlayerHolder;
         final View overlay = findViewById(R.id.floating_mini_overlay);
         if (overlay == null) {
             return;
         }
+        // The video surface lives inside fragment_player_holder, not inside the touch overlay.
+        // Bring the actual player container above the page fragment after every navigation.
+        playerHolder.setVisibility(View.VISIBLE);
+        playerHolder.bringToFront();
         overlay.setVisibility(View.VISIBLE);
         overlay.bringToFront();
         toolbarLayoutBinding.getRoot().bringToFront();

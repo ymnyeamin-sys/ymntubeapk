@@ -64,6 +64,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.tabs.TabLayout;
 
 import org.schabi.newpipe.App;
+import org.schabi.newpipe.MainActivity;
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.database.stream.model.StreamEntity;
 import org.schabi.newpipe.databinding.FragmentVideoDetailBinding;
@@ -793,16 +794,11 @@ public final class VideoDetailFragment
             return true;
         }
 
-        // While a video is playing, back turns the player into the floating (popup) player
-        // like YouTube; the user can drag it anywhere on the screen.
+        // While a video is playing, back turns the player into the in-app floating mini
+        // player (like YouTube); the user can drag it anywhere on the screen.
         if (isPlayerAvailable() && player.isPlaying() && player.videoPlayerSelected()
-                && player.getPlayQueue() != null
-                && PermissionHelper.isPopupEnabledElseAsk(activity)) {
-            final PlayQueue popupQueue = player.getPlayQueue();
-            NavigationHelper.playOnPopupPlayer(activity, popupQueue, true);
-            if (bottomSheetBehavior != null) {
-                bottomSheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
-            }
+                && activity instanceof MainActivity) {
+            ((MainActivity) activity).enterMiniPlayer();
             return true;
         }
 
@@ -871,6 +867,9 @@ public final class VideoDetailFragment
                                    @Nullable final String newUrl,
                                    @NonNull final String newTitle,
                                    @Nullable final PlayQueue newQueue) {
+        if (activity instanceof MainActivity) {
+            ((MainActivity) activity).exitMiniPlayer();
+        }
         if (isPlayerAvailable() && newQueue != null && playQueue != null
                 && playQueue.getItem() != null && !playQueue.getItem().getUrl().equals(newUrl)) {
             // Preloading can be disabled since playback is surely being replaced.
@@ -1607,6 +1606,43 @@ public final class VideoDetailFragment
         } catch (final IllegalStateException e) {
             // e.g. "Only fullscreen opaque activities can request orientation" on Android 8.0
             Log.w(TAG, "Unable to change requested orientation", e);
+        }
+    }
+
+    private android.graphics.drawable.Drawable miniSavedBackground;
+
+    public int getVideoAreaHeight() {
+        return binding == null ? 0 : binding.playerPlaceholder.getHeight();
+    }
+
+    public boolean isMiniPlaying() {
+        return isPlayerAvailable() && player.isPlaying();
+    }
+
+    public void toggleMiniPlayback() {
+        if (isPlayerAvailable()) {
+            player.playPause();
+        }
+    }
+
+    /** Shows only the video (no page content) while the floating mini player is active. */
+    public void setMiniPlayerChrome(final boolean mini) {
+        if (binding == null) {
+            return;
+        }
+        final int visibility = mini ? View.GONE : View.VISIBLE;
+        binding.detailContentRootLayout.setVisibility(visibility);
+        binding.viewPager.setVisibility(visibility);
+        binding.tabLayout.setVisibility(visibility);
+        final View root = binding.getRoot();
+        if (mini) {
+            miniSavedBackground = root.getBackground();
+            root.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+            if (isPlayerAvailable()) {
+                player.UIs().get(MainPlayerUi.class).ifPresent(ui -> ui.hideControls(0, 0));
+            }
+        } else if (miniSavedBackground != null) {
+            root.setBackground(miniSavedBackground);
         }
     }
 

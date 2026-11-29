@@ -38,6 +38,9 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import androidx.coordinatorlayout.widget.CoordinatorLayout;
+import android.view.MotionEvent;
+import android.view.Gravity;
 import android.view.ViewTreeObserver;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
@@ -395,10 +398,6 @@ public class MainActivity extends AppCompatActivity {
         return Math.round(dp * getResources().getDisplayMetrics().density);
     }
 
-    /**
-     * The full player page keeps the top bar (header) and covers the rest of the screen,
-     * without the bottom navigation and without the Home feed showing through.
-     */
     @Override
     public void onPictureInPictureModeChanged(final boolean isInPictureInPictureMode,
                                               @NonNull final android.content.res.Configuration
@@ -412,37 +411,239 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    // ---- Player page chrome and the in-app floating mini player ----
+
+    private boolean miniMode;
+    private float miniTx;
+    private float miniTy;
+    private int miniVisualW;
+    private int miniVisualH;
+
     private void setupPlayerSheetChrome() {
         final View playerHolder = Objects.requireNonNull(findViewById(R.id.fragment_player_holder));
         final BottomSheetBehavior<View> behavior = BottomSheetBehavior.from(playerHolder);
         behavior.addBottomSheetCallback(new BottomSheetBehavior.BottomSheetCallback() {
             @Override
             public void onStateChanged(@NonNull final View bottomSheet, final int newState) {
-                final boolean expanded = newState == BottomSheetBehavior.STATE_EXPANDED;
-                mainBinding.mainBottomNavigation.setVisibility(
-                        expanded ? View.GONE : View.VISIBLE);
-                // Nothing from Home (category chips, feed) may show behind the player page
-                mainBinding.fragmentHolder.setVisibility(expanded
-                        ? View.INVISIBLE : View.VISIBLE);
-                if (expanded) {
-                    setHomeChromeHidden(false);
+                if (newState != BottomSheetBehavior.STATE_EXPANDED) {
+                    exitMiniPlayer();
                 }
-                final ViewGroup.LayoutParams params = bottomSheet.getLayoutParams();
-                if (params instanceof ViewGroup.MarginLayoutParams) {
-                    final ViewGroup.MarginLayoutParams margins =
-                            (ViewGroup.MarginLayoutParams) params;
-                    final int bottom = expanded ? 0 : dpToPx(56);
-                    final int top = expanded ? dpToPx(48) : 0;
-                    if (margins.bottomMargin != bottom || margins.topMargin != top) {
-                        margins.bottomMargin = bottom;
-                        margins.topMargin = top;
-                        bottomSheet.setLayoutParams(margins);
-                    }
-                }
+                applyPlayerSheetChrome(newState);
             }
 
             @Override
             public void onSlide(@NonNull final View bottomSheet, final float slideOffset) {
+            }
+        });
+        setupMiniPlayerOverlay();
+        // Restoring the sheet state (e.g. after leaving fullscreen, which recreates the
+        // activity) does not call the callback, so apply the chrome for the current state.
+        playerHolder.post(() -> applyPlayerSheetChrome(behavior.getState()));
+    }
+
+    /**
+     * The full player page keeps the top bar (header) and covers the rest of the screen,
+     * without the bottom navigation, and nothing from Home may show behind it.
+     */
+    private void applyPlayerSheetChrome(final int state) {
+        if (miniMode) {
+            return;
+        }
+        final View holder = mainBinding.fragmentPlayerHolder;
+        final boolean expanded = state == BottomSheetBehavior.STATE_EXPANDED;
+        mainBinding.mainBottomNavigation.setVisibility(expanded ? View.GONE : View.VISIBLE);
+        mainBinding.fragmentHolder.setVisibility(expanded ? View.INVISIBLE : View.VISIBLE);
+        if (expanded) {
+            setHomeChromeHidden(false);
+        }
+        final ViewGroup.LayoutParams params = holder.getLayoutParams();
+        if (params instanceof ViewGroup.MarginLayoutParams) {
+            final ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) params;
+            final boolean landscape = getResources().getConfiguration().orientation
+                    == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+            final int toolbarHeight = toolbarLayoutBinding.getRoot().getHeight() > 0
+                    ? toolbarLayoutBinding.getRoot().getHeight() : dpToPx(48);
+            final int bottom = expanded ? 0 : dpToPx(56);
+            // In fullscreen (landscape) the player page owns the whole screen
+            final int top = expanded && !landscape ? toolbarHeight : 0;
+            if (margins.bottomMargin != bottom || margins.topMargin != top) {
+                margins.bottomMargin = bottom;
+                margins.topMargin = top;
+                holder.setLayoutParams(margins);
+            }
+        }
+    }
+
+    private org.schabi.newpipe.fragments.detail.VideoDetailFragment getVideoDetailFragment() {
+        final Fragment f = getSupportFragmentManager()
+                .findFragmentById(R.id.fragment_player_holder);
+        return f instanceof org.schabi.newpipe.fragments.detail.VideoDetailFragment
+                ? (org.schabi.newpipe.fragments.detail.VideoDetailFragment) f : null;
+    }
+
+    public boolean isMiniPlayerActive() {
+        return miniMode;
+    }
+
+    /** YouTube-like mini player: the playing video shrinks into a draggable floating window. */
+    public void enterMiniPlayer() {
+        final org.schabi.newpipe.fragments.detail.VideoDetailFragment detail =
+                getVideoDetailFragment();
+        if (miniMode || detail == null) {
+            return;
+        }
+        final View holder = mainBinding.fragmentPlayerHolder;
+        final View overlay = findViewById(R.id.floating_mini_overlay);
+        final View root = mainBinding.getRoot();
+        final int screenW = root.getWidth() > 0 ? root.getWidth()
+                : getResources().getDisplayMetrics().widthPixels;
+        final int screenH = root.getHeight() > 0 ? root.getHeight()
+                : getResources().getDisplayMetrics().heightPixels;
+        int areaH = detail.getVideoAreaHeight();
+        if (areaH <= 0) {
+            areaH = screenW * 9 / 16;
+        }
+        final float scale = Math.min(0.58f, dpToPx(230) / (float) screenW);
+        miniVisualW = Math.round(screenW * scale);
+        miniVisualH = Math.round(areaH * scale);
+        miniMode = true;
+
+        detail.setMiniPlayerChrome(true);
+        mainBinding.mainBottomNavigation.setVisibility(View.VISIBLE);
+        mainBinding.fragmentHolder.setVisibility(View.VISIBLE);
+        toolbarLayoutBinding.getRoot().setVisibility(View.VISIBLE);
+
+        final CoordinatorLayout.LayoutParams lp =
+                (CoordinatorLayout.LayoutParams) holder.getLayoutParams();
+        lp.width = screenW;
+        lp.height = areaH;
+        lp.topMargin = 0;
+        lp.bottomMargin = 0;
+        lp.gravity = Gravity.TOP | Gravity.START;
+        holder.setLayoutParams(lp);
+        holder.setPivotX(0);
+        holder.setPivotY(0);
+        holder.setScaleX(scale);
+        holder.setScaleY(scale);
+
+        final ViewGroup.LayoutParams olp = overlay.getLayoutParams();
+        olp.width = miniVisualW;
+        olp.height = miniVisualH;
+        overlay.setLayoutParams(olp);
+
+        miniTx = screenW - miniVisualW - dpToPx(12);
+        miniTy = screenH - miniVisualH - dpToPx(56 + 12);
+        placeMiniPlayer();
+        overlay.setVisibility(View.VISIBLE);
+        overlay.bringToFront();
+        updateMiniPlayPauseIcon();
+    }
+
+    /** Returns from the floating mini player to the full player page. */
+    public void exitMiniPlayer() {
+        if (!miniMode) {
+            return;
+        }
+        miniMode = false;
+        final View holder = mainBinding.fragmentPlayerHolder;
+        final View overlay = findViewById(R.id.floating_mini_overlay);
+        overlay.setVisibility(View.GONE);
+        holder.setScaleX(1f);
+        holder.setScaleY(1f);
+        holder.setTranslationX(0);
+        holder.setTranslationY(0);
+        final CoordinatorLayout.LayoutParams lp =
+                (CoordinatorLayout.LayoutParams) holder.getLayoutParams();
+        lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+        lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        holder.setLayoutParams(lp);
+        final org.schabi.newpipe.fragments.detail.VideoDetailFragment detail =
+                getVideoDetailFragment();
+        if (detail != null) {
+            detail.setMiniPlayerChrome(false);
+        }
+        applyPlayerSheetChrome(BottomSheetBehavior.from(holder).getState());
+    }
+
+    private void placeMiniPlayer() {
+        final View holder = mainBinding.fragmentPlayerHolder;
+        final View overlay = findViewById(R.id.floating_mini_overlay);
+        holder.setTranslationX(miniTx);
+        holder.setTranslationY(miniTy);
+        overlay.setTranslationX(miniTx);
+        overlay.setTranslationY(miniTy);
+    }
+
+    private void updateMiniPlayPauseIcon() {
+        final org.schabi.newpipe.fragments.detail.VideoDetailFragment detail =
+                getVideoDetailFragment();
+        final android.widget.ImageButton play = findViewById(R.id.floating_mini_play);
+        play.setImageResource(detail != null && detail.isMiniPlaying()
+                ? R.drawable.ic_pause : R.drawable.ic_play_arrow);
+    }
+
+    private void setupMiniPlayerOverlay() {
+        final View overlay = findViewById(R.id.floating_mini_overlay);
+        final android.widget.ImageButton play = findViewById(R.id.floating_mini_play);
+        final android.widget.ImageButton close = findViewById(R.id.floating_mini_close);
+        play.setOnClickListener(v -> {
+            final org.schabi.newpipe.fragments.detail.VideoDetailFragment detail =
+                    getVideoDetailFragment();
+            if (detail != null) {
+                detail.toggleMiniPlayback();
+            }
+            overlay.postDelayed(this::updateMiniPlayPauseIcon, 250);
+        });
+        close.setOnClickListener(v -> {
+            sendBroadcast(new Intent(
+                    org.schabi.newpipe.player.notification.NotificationConstants.ACTION_CLOSE)
+                    .setPackage(getPackageName()));
+            final View holder = mainBinding.fragmentPlayerHolder;
+            exitMiniPlayer();
+            BottomSheetBehavior.from(holder).setState(BottomSheetBehavior.STATE_COLLAPSED);
+        });
+        final int slop = android.view.ViewConfiguration.get(this).getScaledTouchSlop();
+        overlay.setOnTouchListener(new View.OnTouchListener() {
+            private float downX;
+            private float downY;
+            private float startTx;
+            private float startTy;
+            private boolean dragging;
+
+            @Override
+            public boolean onTouch(final View v, final MotionEvent event) {
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        downX = event.getRawX();
+                        downY = event.getRawY();
+                        startTx = miniTx;
+                        startTy = miniTy;
+                        dragging = false;
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        final float dx = event.getRawX() - downX;
+                        final float dy = event.getRawY() - downY;
+                        if (!dragging && Math.hypot(dx, dy) > slop) {
+                            dragging = true;
+                        }
+                        if (dragging) {
+                            final View root = mainBinding.getRoot();
+                            miniTx = Math.max(0, Math.min(startTx + dx,
+                                    root.getWidth() - miniVisualW));
+                            miniTy = Math.max(0, Math.min(startTy + dy,
+                                    root.getHeight() - miniVisualH));
+                            placeMiniPlayer();
+                        }
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        if (!dragging) {
+                            exitMiniPlayer();
+                        }
+                        return true;
+                    default:
+                        return true;
+                }
             }
         });
     }
@@ -545,7 +746,7 @@ public class MainActivity extends AppCompatActivity {
         // In case bottomSheet is not visible on the screen or collapsed we can assume that the user
         // interacts with a fragment inside fragment_holder so all back presses should be
         // handled by it
-        if (bottomSheetHiddenOrCollapsed()) {
+        if (miniMode || bottomSheetHiddenOrCollapsed()) {
             final FragmentManager fm = getSupportFragmentManager();
             final Fragment fragment = fm.findFragmentById(R.id.fragment_holder);
             // If current fragment implements BackPressable (i.e. can/wanna handle back press)

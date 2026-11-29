@@ -23,8 +23,8 @@
 
             <org.schabi.newpipe.views.CustomCollapsingToolbarLayout
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:layout_scrollFlags="scroll">
+                android:layout_height="wrap_content">
+                <!-- Keep the video surface pinned while the detail metadata scrolls away. -->
 
                 <!-- THUMBNAIL -->
                 <FrameLayout

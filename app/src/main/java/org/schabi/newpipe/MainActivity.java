@@ -399,6 +399,19 @@ public class MainActivity extends AppCompatActivity {
      * The full player page keeps the top bar (header) and covers the rest of the screen,
      * without the bottom navigation and without the Home feed showing through.
      */
+    @Override
+    public void onPictureInPictureModeChanged(final boolean isInPictureInPictureMode,
+                                              @NonNull final android.content.res.Configuration
+                                                      newConfig) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        final Fragment player = getSupportFragmentManager()
+                .findFragmentById(R.id.fragment_player_holder);
+        if (player instanceof org.schabi.newpipe.fragments.detail.VideoDetailFragment) {
+            ((org.schabi.newpipe.fragments.detail.VideoDetailFragment) player)
+                    .setPictureInPictureChrome(isInPictureInPictureMode);
+        }
+    }
+
     private void setupPlayerSheetChrome() {
         final View playerHolder = Objects.requireNonNull(findViewById(R.id.fragment_player_holder));
         final BottomSheetBehavior<View> behavior = BottomSheetBehavior.from(playerHolder);
@@ -408,6 +421,9 @@ public class MainActivity extends AppCompatActivity {
                 final boolean expanded = newState == BottomSheetBehavior.STATE_EXPANDED;
                 mainBinding.mainBottomNavigation.setVisibility(
                         expanded ? View.GONE : View.VISIBLE);
+                // Nothing from Home (category chips, feed) may show behind the player page
+                mainBinding.fragmentHolder.setVisibility(expanded
+                        ? View.INVISIBLE : View.VISIBLE);
                 if (expanded) {
                     setHomeChromeHidden(false);
                 }

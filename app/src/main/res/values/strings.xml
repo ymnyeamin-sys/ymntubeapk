@@ -940,4 +940,5 @@
     <string name="home_chip_cooking">Cooking</string>
     <string name="home_chip_tech">Technology</string>
     <string name="home_chip_learning">Learning</string>
+    <string name="pip_button">Picture in picture</string>
 </resources>

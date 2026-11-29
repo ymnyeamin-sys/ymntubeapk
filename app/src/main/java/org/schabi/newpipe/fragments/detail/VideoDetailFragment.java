@@ -1610,6 +1610,32 @@ public final class VideoDetailFragment
         }
     }
 
+    /** Shows only the video while the app is in Android picture-in-picture mode. */
+    public void setPictureInPictureChrome(final boolean pip) {
+        if (activity == null || binding == null) {
+            return;
+        }
+        final int visibility = pip ? View.GONE : View.VISIBLE;
+        final View toolbar = activity.findViewById(R.id.toolbar_layout);
+        if (toolbar != null) {
+            toolbar.setVisibility(visibility);
+        }
+        binding.detailContentRootLayout.setVisibility(visibility);
+        binding.viewPager.setVisibility(visibility);
+        binding.tabLayout.setVisibility(visibility);
+        final View holder = activity.findViewById(R.id.fragment_player_holder);
+        if (holder != null && holder.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+            final ViewGroup.MarginLayoutParams margins =
+                    (ViewGroup.MarginLayoutParams) holder.getLayoutParams();
+            margins.topMargin = pip ? 0 : Math.round(
+                    48 * getResources().getDisplayMetrics().density);
+            holder.setLayoutParams(margins);
+        }
+        if (pip && isPlayerAvailable()) {
+            player.UIs().get(MainPlayerUi.class).ifPresent(ui -> ui.hideControls(0, 0));
+        }
+    }
+
     private void applyFullscreenChrome(final boolean fullscreen) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
             return;

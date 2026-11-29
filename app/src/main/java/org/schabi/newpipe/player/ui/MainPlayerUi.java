@@ -156,6 +156,26 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         return new MainPlayerGestureListener(this);
     }
 
+    private void enterPictureInPicture() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) {
+            return;
+        }
+        Context c = binding.getRoot().getContext();
+        while (c instanceof android.content.ContextWrapper && !(c instanceof Activity)) {
+            c = ((android.content.ContextWrapper) c).getBaseContext();
+        }
+        if (!(c instanceof Activity)) {
+            return;
+        }
+        try {
+            ((Activity) c).enterPictureInPictureMode(
+                    new android.app.PictureInPictureParams.Builder()
+                            .setAspectRatio(new android.util.Rational(16, 9)).build());
+        } catch (final IllegalStateException | IllegalArgumentException e) {
+            Log.w(TAG, "Could not enter picture-in-picture", e);
+        }
+    }
+
     @Override
     protected void initListeners() {
         super.initListeners();
@@ -172,6 +192,10 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         }));
         binding.fullScreenButton.setOnClickListener(
                 makeOnClickListener(this::toggleFullscreen));
+        // Android picture-in-picture only starts when the user taps this button
+        binding.pipButton.setVisibility(android.os.Build.VERSION.SDK_INT
+                >= android.os.Build.VERSION_CODES.O ? View.VISIBLE : View.GONE);
+        binding.pipButton.setOnClickListener(v -> enterPictureInPicture());
         binding.queueButton.setOnClickListener(v -> onQueueClicked());
         binding.segmentsButton.setOnClickListener(v -> onSegmentsClicked());
 

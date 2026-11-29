@@ -750,6 +750,14 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         binding.playbackControlRoot.animate().cancel();
         binding.playbackControlRoot.setAlpha(0f);
         binding.playbackControlRoot.setVisibility(View.GONE);
+        // The large center play/pause and skip buttons are separate from the control bar.
+        // Hide them too, otherwise the paused-state animation can leave a button over the video.
+        binding.playPauseButton.animate().cancel();
+        binding.playPauseButton.setVisibility(View.GONE);
+        binding.playPreviousButton.animate().cancel();
+        binding.playPreviousButton.setVisibility(View.GONE);
+        binding.playNextButton.animate().cancel();
+        binding.playNextButton.setVisibility(View.GONE);
         binding.playbackControlsShadow.setVisibility(View.GONE);
         binding.playerTopShadow.setVisibility(View.GONE);
         binding.playerBottomShadow.setVisibility(View.GONE);
@@ -999,6 +1007,10 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     }
 
     private void animatePlayButtons(final boolean show, final long duration) {
+        if (miniPlayerMode) {
+            hideMiniPlayerControls();
+            return;
+        }
         animate(binding.playPauseButton, show, duration, AnimationType.SCALE_AND_ALPHA);
 
         @Nullable final PlayQueue playQueue = player.getPlayQueue();

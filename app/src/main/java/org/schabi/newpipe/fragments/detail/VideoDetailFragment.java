@@ -793,6 +793,19 @@ public final class VideoDetailFragment
             return true;
         }
 
+        // While a video is playing, back turns the player into the floating (popup) player
+        // like YouTube; the user can drag it anywhere on the screen.
+        if (isPlayerAvailable() && player.isPlaying() && player.videoPlayerSelected()
+                && player.getPlayQueue() != null
+                && PermissionHelper.isPopupEnabledElseAsk(activity)) {
+            final PlayQueue popupQueue = player.getPlayQueue();
+            NavigationHelper.playOnPopupPlayer(activity, popupQueue, true);
+            if (bottomSheetBehavior != null) {
+                bottomSheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
+            }
+            return true;
+        }
+
         // If we have something in history of played items we replay it here
         if (isPlayerAvailable()
                 && player.getPlayQueue() != null
@@ -1634,6 +1647,7 @@ public final class VideoDetailFragment
             }
             marginParams.bottomMargin = FullscreenLayoutPolicy.playerBottomMargin(
                     true, fullscreenPlayerBottomMargin);
+            marginParams.topMargin = 0;
             playerHolderView.setLayoutParams(marginParams);
             final int fullscreenOrientation = FullscreenLayoutPolicy.requestedOrientation(
                     true, fullscreenRequestedOrientation);
@@ -1656,6 +1670,8 @@ public final class VideoDetailFragment
             }
             marginParams.bottomMargin = FullscreenLayoutPolicy.playerBottomMargin(
                     false, fullscreenPlayerBottomMargin);
+            marginParams.topMargin = Math.round(
+                    48 * getResources().getDisplayMetrics().density);
             playerHolderView.setLayoutParams(marginParams);
             fullscreenChromeStateCaptured = false;
             final int restoredOrientation = FullscreenLayoutPolicy.requestedOrientation(

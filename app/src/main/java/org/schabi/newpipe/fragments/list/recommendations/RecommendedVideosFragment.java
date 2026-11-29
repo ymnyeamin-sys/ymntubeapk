@@ -218,6 +218,20 @@ public class RecommendedVideosFragment extends BaseListInfoFragment<InfoItem, Ho
         attachChromeScrollListener();
     }
 
+    // The base class clears all scroll listeners whenever it swaps its own listener,
+    // so the chrome listener has to be re-attached each time.
+    @Override
+    protected void useNormalItemListScrollListener() {
+        super.useNormalItemListScrollListener();
+        attachChromeScrollListener();
+    }
+
+    @Override
+    protected void useInitialItemListLoadScrollListener() {
+        super.useInitialItemListLoadScrollListener();
+        attachChromeScrollListener();
+    }
+
     @Nullable
     @Override
     protected Supplier<View> getListHeaderSupplier() {
@@ -235,6 +249,12 @@ public class RecommendedVideosFragment extends BaseListInfoFragment<InfoItem, Ho
 
     /** Hides the top bar and bottom navigation while scrolling down, like YouTube. */
     private void attachChromeScrollListener() {
+        if (itemsList == null) {
+            return;
+        }
+        if (chromeScrollListener != null) {
+            itemsList.removeOnScrollListener(chromeScrollListener);
+        }
         chromeScrollListener = new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull final RecyclerView recyclerView,

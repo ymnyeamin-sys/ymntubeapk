@@ -72,7 +72,6 @@ import org.schabi.newpipe.player.Player;
 import org.schabi.newpipe.player.event.OnKeyDownListener;
 import org.schabi.newpipe.player.helper.PlayerHolder;
 import org.schabi.newpipe.player.playqueue.PlayQueue;
-import org.schabi.newpipe.player.ui.MiniPlayerController;
 import org.schabi.newpipe.player.ui.MiniPlayerDismissal;
 import org.schabi.newpipe.settings.UpdateSettingsFragment;
 import org.schabi.newpipe.settings.migration.MigrationManager;
@@ -102,7 +101,6 @@ public class MainActivity extends AppCompatActivity {
 
     private ActivityMainBinding mainBinding;
     private ToolbarLayoutBinding toolbarLayoutBinding;
-    private MiniPlayerController miniPlayerController;
 
     private BroadcastReceiver broadcastReceiver;
 
@@ -138,12 +136,7 @@ public class MainActivity extends AppCompatActivity {
         setContentView(mainBinding.getRoot());
         YmnUpdateManager.check(this);
         initializeWebViewAfterFirstDraw();
-        miniPlayerController = new MiniPlayerController(
-                this,
-                mainBinding.mainBottomNavigation,
-                Objects.requireNonNull(findViewById(R.id.fragment_player_holder)),
-                this::openFullPlayer);
-        getLifecycle().addObserver(miniPlayerController);
+        setupPlayerSheetChrome();
 
         setupMainNavigation();
         getSupportFragmentManager().addOnBackStackChangedListener(
@@ -395,6 +388,42 @@ public class MainActivity extends AppCompatActivity {
 
     private int dpToPx(final int dp) {
         return Math.round(dp * getResources().getDisplayMetrics().density);
+    }
+
+    /**
+     * The full player page keeps the top bar (header) and covers the rest of the screen,
+     * without the bottom navigation and without the Home feed showing through.
+     */
+    private void setupPlayerSheetChrome() {
+        final View playerHolder = Objects.requireNonNull(findViewById(R.id.fragment_player_holder));
+        final BottomSheetBehavior<View> behavior = BottomSheetBehavior.from(playerHolder);
+        behavior.addBottomSheetCallback(new BottomSheetBehavior.BottomSheetCallback() {
+            @Override
+            public void onStateChanged(@NonNull final View bottomSheet, final int newState) {
+                final boolean expanded = newState == BottomSheetBehavior.STATE_EXPANDED;
+                mainBinding.mainBottomNavigation.setVisibility(
+                        expanded ? View.GONE : View.VISIBLE);
+                if (expanded) {
+                    setHomeChromeHidden(false);
+                }
+                final ViewGroup.LayoutParams params = bottomSheet.getLayoutParams();
+                if (params instanceof ViewGroup.MarginLayoutParams) {
+                    final ViewGroup.MarginLayoutParams margins =
+                            (ViewGroup.MarginLayoutParams) params;
+                    final int bottom = expanded ? 0 : dpToPx(56);
+                    final int top = expanded ? dpToPx(48) : 0;
+                    if (margins.bottomMargin != bottom || margins.topMargin != top) {
+                        margins.bottomMargin = bottom;
+                        margins.topMargin = top;
+                        bottomSheet.setLayoutParams(margins);
+                    }
+                }
+            }
+
+            @Override
+            public void onSlide(@NonNull final View bottomSheet, final float slideOffset) {
+            }
+        });
     }
 
     private void openFullPlayer() {

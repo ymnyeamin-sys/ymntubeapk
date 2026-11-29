@@ -1,6 +1,23 @@
 [
   {
     "packageName": "ymn.ymntube.studio",
+    "versionName": "1.0.9",
+    "versionCode": 11,
+    "mode": "force",
+    "downloadUrl": "https://github.com/ymnyeamin-sys/ymntubeapk/releases/download/v1.0.9-11-1795933461483/upload-1795933461483.apk",
+    "sha256": "998fd6abd68b4389e0f0b6c5ad418da93faa0797cdf436e8ece33f0737d6fc27",
+    "releaseNotes": "YMN_MODE=force\n\nNothing",
+    "releaseTag": "v1.0.9-11-1795933461483",
+    "publishedAt": "2026-11-29T06:24:47Z",
+    "releaseUrl": "https://github.com/ymnyeamin-sys/ymntubeapk/releases/tag/v1.0.9-11-1795933461483",
+    "apkName": "upload-1795933461483.apk",
+    "apkSize": 18068111,
+    "downloadCount": 0,
+    "releaseName": "YmnTube v1.0.9 (code 11)",
+    "createdAt": "2026-11-29T06:24:31Z"
+  },
+  {
+    "packageName": "ymn.ymntube.studio",
     "versionName": "1.0.8",
     "versionCode": 10,
     "mode": "force",

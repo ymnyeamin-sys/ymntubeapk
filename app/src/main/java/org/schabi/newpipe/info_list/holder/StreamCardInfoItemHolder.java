@@ -1,7 +1,9 @@
 package org.schabi.newpipe.info_list.holder;
 
-import android.widget.ImageView;
 import android.view.ViewGroup;
+import android.widget.ImageView;
+
+import androidx.annotation.Nullable;
 
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.extractor.InfoItem;
@@ -14,6 +16,8 @@ import org.schabi.newpipe.util.image.CoilHelper;
  * YouTube-style full-width card used by the Home feed.
  */
 public class StreamCardInfoItemHolder extends StreamInfoItemHolder {
+    // Null in layout variants without an avatar (e.g. layout-land).
+    @Nullable
     private final ImageView itemUploaderAvatarView;
 
     public StreamCardInfoItemHolder(final InfoItemBuilder infoItemBuilder, final ViewGroup parent) {
@@ -26,7 +30,7 @@ public class StreamCardInfoItemHolder extends StreamInfoItemHolder {
                                final HistoryRecordManager historyRecordManager) {
         super.updateFromItem(infoItem, historyRecordManager);
 
-        if (infoItem instanceof StreamInfoItem) {
+        if (itemUploaderAvatarView != null && infoItem instanceof StreamInfoItem) {
             final StreamInfoItem item = (StreamInfoItem) infoItem;
             // The avatar loader handles missing or malformed extractor image data safely.
             CoilHelper.INSTANCE.loadAvatar(itemUploaderAvatarView, item.getUploaderAvatars());

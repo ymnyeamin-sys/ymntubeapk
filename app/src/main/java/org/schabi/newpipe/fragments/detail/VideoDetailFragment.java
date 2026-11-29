@@ -2234,8 +2234,9 @@ public final class VideoDetailFragment
         final CoordinatorLayout.LayoutParams params =
                 (CoordinatorLayout.LayoutParams) binding.appBarLayout.getLayoutParams();
         final AppBarLayout.Behavior behavior = (AppBarLayout.Behavior) params.getBehavior();
+        // The player is pinned outside the app bar now; only the metadata scrolls away.
         final ValueAnimator valueAnimator = ValueAnimator
-                .ofInt(0, -binding.playerPlaceholder.getHeight());
+                .ofInt(0, -binding.appBarLayout.getTotalScrollRange());
         valueAnimator.setInterpolator(new DecelerateInterpolator());
         valueAnimator.addUpdateListener(animation -> {
             behavior.setTopAndBottomOffset((int) animation.getAnimatedValue());
@@ -2750,10 +2751,8 @@ public final class VideoDetailFragment
             return;
         }
         binding.overlayLayout.setAlpha(Math.min(MAX_OVERLAY_ALPHA, 1 - slideOffset));
-        // These numbers are not special. They just do a cool transition
-        behavior.setTopAndBottomOffset(
-                (int) (-binding.detailThumbnailImageView.getHeight() * 2 * (1 - slideOffset) / 3));
-        appBar.requestLayout();
+        // The player no longer lives inside the app bar (it is pinned above it), so there is
+        // nothing to slide here; shifting the app bar would only open a gap below the player.
     }
 
     private void setOverlayElementsClickable(final boolean enable) {

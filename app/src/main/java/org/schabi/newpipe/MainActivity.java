@@ -529,6 +529,13 @@ public class MainActivity extends AppCompatActivity {
         miniVisualW = Math.round(screenW * scale);
         miniVisualH = Math.round(areaH * scale);
         miniMode = true;
+        // Dragging the floating window must never drag/settle the (scaled) bottom sheet below it.
+        BottomSheetBehavior.from(holder).setDraggable(false);
+        final android.view.ViewTreeObserver vto = root.getViewTreeObserver();
+        if (vto.isAlive()) {
+            vto.removeOnPreDrawListener(miniPlacementListener);
+            vto.addOnPreDrawListener(miniPlacementListener);
+        }
 
         detail.setMiniPlayerChrome(true);
         mainBinding.mainBottomNavigation.setVisibility(View.VISIBLE);
@@ -570,6 +577,11 @@ public class MainActivity extends AppCompatActivity {
         miniMode = false;
         final View holder = mainBinding.fragmentPlayerHolder;
         final View overlay = findViewById(R.id.floating_mini_overlay);
+        final android.view.ViewTreeObserver vto = mainBinding.getRoot().getViewTreeObserver();
+        if (vto.isAlive()) {
+            vto.removeOnPreDrawListener(miniPlacementListener);
+        }
+        BottomSheetBehavior.from(holder).setDraggable(true);
         overlay.setVisibility(View.GONE);
         holder.setScaleX(1f);
         holder.setScaleY(1f);
@@ -589,14 +601,36 @@ public class MainActivity extends AppCompatActivity {
         applyPlayerSheetChrome(BottomSheetBehavior.from(holder).getState());
     }
 
+    /**
+     * The bottom sheet behavior re-applies its own top offset after every layout pass (and when
+     * a drag settles), without a layout callback for us. Re-checking right before each draw keeps
+     * the scaled player exactly under the floating frame instead of jumping elsewhere.
+     */
+    private final android.view.ViewTreeObserver.OnPreDrawListener miniPlacementListener = () -> {
+        if (miniMode) {
+            placeMiniPlayer();
+        }
+        return true;
+    };
+
     private void placeMiniPlayer() {
         final View holder = mainBinding.fragmentPlayerHolder;
         final View overlay = findViewById(R.id.floating_mini_overlay);
         // The bottom sheet behavior decides the sheet's own top/left, so move relative to it.
-        holder.setTranslationX(miniTx - holder.getLeft());
-        holder.setTranslationY(miniTy - holder.getTop());
-        overlay.setTranslationX(miniTx);
-        overlay.setTranslationY(miniTy);
+        final float holderTx = miniTx - holder.getLeft();
+        final float holderTy = miniTy - holder.getTop();
+        if (holder.getTranslationX() != holderTx) {
+            holder.setTranslationX(holderTx);
+        }
+        if (holder.getTranslationY() != holderTy) {
+            holder.setTranslationY(holderTy);
+        }
+        if (overlay.getTranslationX() != miniTx) {
+            overlay.setTranslationX(miniTx);
+        }
+        if (overlay.getTranslationY() != miniTy) {
+            overlay.setTranslationY(miniTy);
+        }
     }
 
     private void updateMiniPlayPauseIcon() {
@@ -639,6 +673,7 @@ public class MainActivity extends AppCompatActivity {
             public boolean onTouch(final View v, final MotionEvent event) {
                 switch (event.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
+                        v.getParent().requestDisallowInterceptTouchEvent(true);
                         downX = event.getRawX();
                         downY = event.getRawY();
                         startTx = miniTx;
@@ -661,9 +696,13 @@ public class MainActivity extends AppCompatActivity {
                         }
                         return true;
                     case MotionEvent.ACTION_UP:
+                        v.getParent().requestDisallowInterceptTouchEvent(false);
                         if (!dragging) {
                             exitMiniPlayer();
                         }
+                        return true;
+                    case MotionEvent.ACTION_CANCEL:
+                        v.getParent().requestDisallowInterceptTouchEvent(false);
                         return true;
                     default:
                         return true;

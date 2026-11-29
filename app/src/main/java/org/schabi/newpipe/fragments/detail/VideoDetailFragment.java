@@ -1664,9 +1664,6 @@ public final class VideoDetailFragment
         if (surface instanceof SurfaceView) {
             final float cornerRadius = TypedValue.applyDimension(
                     TypedValue.COMPLEX_UNIT_DIP, 12, getResources().getDisplayMetrics());
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                ((SurfaceView) surface).setCornerRadius(mini ? cornerRadius : 0f);
-            }
             if (mini) {
                 surface.setOutlineProvider(new ViewOutlineProvider() {
                     @Override

@@ -321,6 +321,15 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     }
 
     @Override
+    public void setMiniPlayerMode(final boolean mini) {
+        if (mini) {
+            // A previously opened queue/segments sheet must never cover the compact video.
+            closeItemsList();
+        }
+        super.setMiniPlayerMode(mini);
+    }
+
+    @Override
     protected void setupElementsVisibility() {
         super.setupElementsVisibility();
 

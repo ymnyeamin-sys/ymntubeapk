@@ -23,6 +23,7 @@ import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.database.ContentObserver;
 import android.graphics.Color;
+import android.graphics.Outline;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
@@ -35,8 +36,10 @@ import android.util.Log;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
+import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.view.ViewTreeObserver;
 import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
@@ -1420,7 +1423,10 @@ public final class VideoDetailFragment
             return;
         }
 
-        binding.playerPlaceholder.getLayoutParams().height = FrameLayout.LayoutParams.MATCH_PARENT;
+        // Restore the normal video-area height instead of MATCH_PARENT. The player frame is
+        // pinned above the scrollable page and its parent is wrap_content.
+        binding.playerPlaceholder.getLayoutParams().height =
+                binding.detailThumbnailImageView.getLayoutParams().height;
         binding.playerPlaceholder.requestLayout();
     }
 
@@ -1476,6 +1482,11 @@ public final class VideoDetailFragment
                 new FrameLayout.LayoutParams(
                         RelativeLayout.LayoutParams.MATCH_PARENT, newHeight));
         binding.detailThumbnailImageView.setMinimumHeight(newHeight);
+        // Keep the pinned player container at the same measured height as the thumbnail.
+        // A match_parent child inside the wrap_content player frame can otherwise fill the
+        // entire available screen height instead of staying at the normal video aspect ratio.
+        binding.playerPlaceholder.getLayoutParams().height = newHeight;
+        binding.playerPlaceholder.requestLayout();
         if (isPlayerAvailable()) {
             final int maxHeight = (int) (metrics.heightPixels * MAX_PLAYER_HEIGHT);
             player.UIs().get(VideoPlayerUi.class).ifPresent(ui ->
@@ -1625,7 +1636,11 @@ public final class VideoDetailFragment
         }
     }
 
-    /** Shows only the video (no page content) while the floating mini player is active. */
+    /**
+     * Shows only the video (no page content) while the floating mini player is active.
+     *
+     * @param mini whether the floating mini player is active
+     */
     public void setMiniPlayerChrome(final boolean mini) {
         if (binding == null) {
             return;
@@ -1636,17 +1651,43 @@ public final class VideoDetailFragment
         binding.tabLayout.setVisibility(visibility);
         final View root = binding.getRoot();
         if (mini) {
-            miniSavedBackground = root.getBackground();
-            root.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-            if (isPlayerAvailable()) {
-                player.UIs().get(MainPlayerUi.class).ifPresent(ui -> ui.hideControls(0, 0));
+            if (miniSavedBackground == null) {
+                miniSavedBackground = root.getBackground();
             }
+            root.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         } else if (miniSavedBackground != null) {
             root.setBackground(miniSavedBackground);
+            miniSavedBackground = null;
+        }
+
+        final View surface = binding.playerPlaceholder.findViewById(R.id.surfaceView);
+        if (surface instanceof SurfaceView) {
+            final float cornerRadius = TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_DIP, 12, getResources().getDisplayMetrics());
+            if (mini) {
+                surface.setOutlineProvider(new ViewOutlineProvider() {
+                    @Override
+                    public void getOutline(@NonNull final View view,
+                                           @NonNull final Outline outline) {
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(),
+                                cornerRadius);
+                    }
+                });
+            } else {
+                surface.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
+            }
+            surface.setClipToOutline(mini);
+        }
+        if (isPlayerAvailable()) {
+            player.UIs().get(MainPlayerUi.class).ifPresent(ui -> ui.setMiniPlayerMode(mini));
         }
     }
 
-    /** Shows only the video while the app is in Android picture-in-picture mode. */
+    /**
+     * Shows only the video while the app is in Android picture-in-picture mode.
+     *
+     * @param pip whether Android picture-in-picture mode is active
+     */
     public void setPictureInPictureChrome(final boolean pip) {
         if (activity == null || binding == null) {
             return;
@@ -2634,6 +2675,18 @@ public final class VideoDetailFragment
         bottomSheetCallback = new BottomSheetBehavior.BottomSheetCallback() {
             @Override
             public void onStateChanged(@NonNull final View bottomSheet, final int newState) {
+                // Leaving the expanded player by dragging/collapsing must behave exactly like
+                // pressing Back: keep the playing video in the in-app floating mini player.
+                final boolean leavingExpandedPlayer =
+                        bottomSheetState == BottomSheetBehavior.STATE_EXPANDED
+                                && newState == BottomSheetBehavior.STATE_COLLAPSED;
+                if (leavingExpandedPlayer && isPlayerAvailable() && player.isPlaying()
+                        && player.videoPlayerSelected() && activity instanceof MainActivity
+                        && !((MainActivity) activity).isMiniPlayerActive()) {
+                    ((MainActivity) activity).enterMiniPlayer();
+                    return;
+                }
+
                 updateBottomSheetState(newState);
 
                 switch (newState) {

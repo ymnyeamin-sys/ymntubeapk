@@ -31,6 +31,10 @@
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
             android:background="?android:attr/windowBackground"
+            android:minHeight="56dp"
+            android:elevation="0dp"
+            app:itemTextAppearanceActive="@style/TextAppearance.AppCompat.Caption"
+            app:itemTextAppearanceInactive="@style/TextAppearance.AppCompat.Caption"
             app:labelVisibilityMode="labeled"
             app:menu="@menu/main_navigation" />
 

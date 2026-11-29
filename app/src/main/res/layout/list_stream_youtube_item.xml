@@ -8,14 +8,14 @@
     android:background="?attr/selectableItemBackground"
     android:clickable="true"
     android:focusable="true"
-    android:paddingBottom="16dp">
+    android:paddingBottom="14dp">
 
     <ImageView
         android:id="@+id/itemThumbnailView"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:layout_marginStart="12dp"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="2dp"
         android:layout_marginEnd="12dp"
         android:background="@drawable/home_thumbnail_bg"
         android:clipToOutline="true"
@@ -91,6 +91,8 @@
         android:layout_marginTop="12dp"
         android:ellipsize="end"
         android:maxLines="2"
+        android:fontFamily="sans-serif-medium"
+        android:lineSpacingMultiplier="1.05"
         android:textColor="?android:attr/textColorPrimary"
         android:textSize="15sp"
         app:layout_constraintEnd_toStartOf="@+id/itemMenuButton"

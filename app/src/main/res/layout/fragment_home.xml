@@ -12,9 +12,9 @@
         android:layout_alignParentTop="true"
         android:clipToPadding="false"
         android:paddingStart="12dp"
-        android:paddingTop="8dp"
+        android:paddingTop="6dp"
         android:paddingEnd="4dp"
-        android:paddingBottom="8dp"
+        android:paddingBottom="10dp"
         android:scrollbars="none">
 
         <LinearLayout
@@ -83,10 +83,5 @@
         android:visibility="gone"
         tools:visibility="visible" />
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="4dp"
-        android:layout_alignParentTop="true"
-        android:background="?attr/toolbar_shadow" />
 
 </RelativeLayout>

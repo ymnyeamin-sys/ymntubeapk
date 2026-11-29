@@ -452,6 +452,8 @@ public class MainActivity extends AppCompatActivity {
     /**
      * The full player page keeps the top bar (header) and covers the rest of the screen,
      * without the bottom navigation, and nothing from Home may show behind it.
+     *
+     * @param state current bottom sheet state
      */
     private void applyPlayerSheetChrome(final int state) {
         if (miniMode) {

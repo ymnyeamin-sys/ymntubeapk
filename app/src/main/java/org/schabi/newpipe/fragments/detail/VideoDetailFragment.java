@@ -1420,7 +1420,10 @@ public final class VideoDetailFragment
             return;
         }
 
-        binding.playerPlaceholder.getLayoutParams().height = FrameLayout.LayoutParams.MATCH_PARENT;
+        // Restore the normal video-area height instead of MATCH_PARENT. The player frame is
+        // pinned above the scrollable page and its parent is wrap_content.
+        binding.playerPlaceholder.getLayoutParams().height =
+                binding.detailThumbnailImageView.getLayoutParams().height;
         binding.playerPlaceholder.requestLayout();
     }
 
@@ -1476,6 +1479,11 @@ public final class VideoDetailFragment
                 new FrameLayout.LayoutParams(
                         RelativeLayout.LayoutParams.MATCH_PARENT, newHeight));
         binding.detailThumbnailImageView.setMinimumHeight(newHeight);
+        // Keep the pinned player container at the same measured height as the thumbnail.
+        // A match_parent child inside the wrap_content player frame can otherwise fill the
+        // entire available screen height instead of staying at the normal video aspect ratio.
+        binding.playerPlaceholder.getLayoutParams().height = newHeight;
+        binding.playerPlaceholder.requestLayout();
         if (isPlayerAvailable()) {
             final int maxHeight = (int) (metrics.heightPixels * MAX_PLAYER_HEIGHT);
             player.UIs().get(VideoPlayerUi.class).ifPresent(ui ->
@@ -1625,7 +1633,11 @@ public final class VideoDetailFragment
         }
     }
 
-    /** Shows only the video (no page content) while the floating mini player is active. */
+    /**
+     * Shows only the video (no page content) while the floating mini player is active.
+     *
+     * @param mini whether the floating mini player is active
+     */
     public void setMiniPlayerChrome(final boolean mini) {
         if (binding == null) {
             return;
@@ -1646,7 +1658,11 @@ public final class VideoDetailFragment
         }
     }
 
-    /** Shows only the video while the app is in Android picture-in-picture mode. */
+    /**
+     * Shows only the video while the app is in Android picture-in-picture mode.
+     *
+     * @param pip whether Android picture-in-picture mode is active
+     */
     public void setPictureInPictureChrome(final boolean pip) {
         if (activity == null || binding == null) {
             return;

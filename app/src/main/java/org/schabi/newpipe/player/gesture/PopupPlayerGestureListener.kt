@@ -172,24 +172,10 @@ class PopupPlayerGestureListener(
         velocityX: Float,
         velocityY: Float
     ): Boolean {
-        return if (player.popupPlayerSelected()) {
-            val absVelocityX = abs(velocityX)
-            val absVelocityY = abs(velocityY)
-            if (absVelocityX.coerceAtLeast(absVelocityY) > TOSS_FLING_VELOCITY) {
-                if (absVelocityX > TOSS_FLING_VELOCITY) {
-                    playerUi.popupLayoutParams.x = velocityX.toInt()
-                }
-                if (absVelocityY > TOSS_FLING_VELOCITY) {
-                    playerUi.popupLayoutParams.y = velocityY.toInt()
-                }
-                playerUi.checkPopupPositionBounds()
-                playerUi.windowManager.updateViewLayout(binding.root, playerUi.popupLayoutParams)
-                return true
-            }
-            return false
-        } else {
-            true
-        }
+        // Keep the popup exactly where the user released it.
+        // Applying raw fling velocity as absolute x/y coordinates made it jump
+        // away from the dragged position (often to a screen edge).
+        return false
     }
 
     override fun onDownNotDoubleTapping(e: MotionEvent): Boolean {

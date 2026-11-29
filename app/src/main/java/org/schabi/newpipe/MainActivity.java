@@ -499,10 +499,13 @@ public class MainActivity extends AppCompatActivity {
         behavior.addBottomSheetCallback(new BottomSheetBehavior.BottomSheetCallback() {
             @Override
             public void onStateChanged(@NonNull final View bottomSheet, final int newState) {
-                if (newState != BottomSheetBehavior.STATE_EXPANDED) {
-                    exitMiniPlayer();
+                // A mini player is independent of the BottomSheet's transient state.
+                // Navigation/layout passes can report COLLAPSED or DRAGGING even though the
+                // user did not dismiss the mini player. Only the overlay tap/close button may
+                // leave mini mode, so never exit it from this callback.
+                if (!miniMode) {
+                    applyPlayerSheetChrome(newState);
                 }
-                applyPlayerSheetChrome(newState);
             }
 
             @Override

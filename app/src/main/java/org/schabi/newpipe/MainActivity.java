@@ -25,6 +25,8 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -71,6 +73,8 @@ import org.schabi.newpipe.fragments.list.search.SearchFragment;
 import org.schabi.newpipe.fragments.shorts.ShortsFragment;
 import org.schabi.newpipe.local.feed.notifications.NotificationWorker;
 import org.schabi.newpipe.local.history.StatisticsPlaylistFragment;
+import us.shandian.giga.service.DownloadManagerService;
+import us.shandian.giga.ui.fragment.MissionsFragment;
 import org.schabi.newpipe.player.Player;
 import org.schabi.newpipe.player.event.OnKeyDownListener;
 import org.schabi.newpipe.player.helper.PlayerHolder;
@@ -154,7 +158,7 @@ public class MainActivity extends AppCompatActivity {
                         EXTRA_MAIN_NAVIGATION_DESTINATION, R.id.main_navigation_home));
             } else if (isLauncherStartWithoutInternet()) {
                 // Open the local downloads page when the app is launched without internet.
-                if (!NavigationHelper.openDownloads(this)) {
+                if (!openDownloadsPage()) {
                     initFragments();
                 }
             } else {
@@ -298,7 +302,7 @@ public class MainActivity extends AppCompatActivity {
                 navigateToMainDestination(itemId);
                 return true;
             } else if (itemId == R.id.main_navigation_downloads) {
-                return NavigationHelper.openDownloads(this);
+                return openDownloadsPage();
             } else if (itemId == R.id.main_navigation_settings) {
                 NavigationHelper.openSettings(this);
                 return true;
@@ -308,6 +312,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void navigateToMainDestination(final int destination) {
+        if (destination == R.id.main_navigation_downloads) {
+            openDownloadsPage();
+            return;
+        }
         final FragmentManager fragmentManager = getSupportFragmentManager();
         if (destination == R.id.main_navigation_history) {
             NavigationHelper.gotoMainFragment(fragmentManager);
@@ -333,8 +341,51 @@ public class MainActivity extends AppCompatActivity {
             setMainNavigationSelection(R.id.main_navigation_history);
         } else if (fragment instanceof ShortsFragment) {
             setMainNavigationSelection(R.id.main_navigation_shorts);
+        } else if (fragment instanceof MissionsFragment) {
+            setMainNavigationSelection(R.id.main_navigation_downloads);
         }
         updateToolbarBrandLogoVisibility();
+        invalidateOptionsMenu();
+        keepMiniPlayerOverlayOnTop();
+    }
+
+    /**
+     * Opens Downloads inside MainActivity so the in-app video surface stays in the same window.
+     *
+     * @return true when Downloads was opened or is already visible
+     */
+    private boolean openDownloadsPage() {
+        if (!PermissionHelper.checkStoragePermissions(
+                this, PermissionHelper.DOWNLOADS_REQUEST_CODE)) {
+            return false;
+        }
+
+        startService(new Intent(this, DownloadManagerService.class));
+        final FragmentManager fragmentManager = getSupportFragmentManager();
+        final Fragment current = fragmentManager.findFragmentById(R.id.fragment_holder);
+        if (!(current instanceof MissionsFragment)) {
+            fragmentManager.beginTransaction()
+                    .replace(R.id.fragment_holder, new MissionsFragment(), "downloads")
+                    .addToBackStack("downloads")
+                    .commit();
+            mainBinding.getRoot().post(this::invalidateOptionsMenu);
+        }
+        setMainNavigationSelection(R.id.main_navigation_downloads);
+        return true;
+    }
+
+    private void keepMiniPlayerOverlayOnTop() {
+        if (!miniMode || mainBinding == null || toolbarLayoutBinding == null) {
+            return;
+        }
+        final View overlay = findViewById(R.id.floating_mini_overlay);
+        if (overlay == null) {
+            return;
+        }
+        overlay.setVisibility(View.VISIBLE);
+        overlay.bringToFront();
+        toolbarLayoutBinding.getRoot().bringToFront();
+        mainBinding.mainBottomNavigation.bringToFront();
     }
 
     private void updateToolbarBrandLogoVisibility() {
@@ -417,6 +468,8 @@ public class MainActivity extends AppCompatActivity {
 
     private boolean miniMode;
     private boolean inPictureInPicture;
+    private Drawable miniPlayerOriginalHolderBackground;
+    private boolean miniPlayerHolderBackgroundSaved;
     private float miniTx;
     private float miniTy;
     private int miniVisualW;
@@ -531,6 +584,15 @@ public class MainActivity extends AppCompatActivity {
         miniVisualW = Math.round(screenW * scale);
         miniVisualH = Math.round(areaH * scale);
         miniMode = true;
+        if (!miniPlayerHolderBackgroundSaved) {
+            miniPlayerOriginalHolderBackground = holder.getBackground();
+            miniPlayerHolderBackgroundSaved = true;
+        }
+        final GradientDrawable roundedPlayerBackground = new GradientDrawable();
+        roundedPlayerBackground.setColor(android.graphics.Color.BLACK);
+        roundedPlayerBackground.setCornerRadius(dpToPx(12));
+        holder.setBackground(roundedPlayerBackground);
+        holder.setClipToOutline(true);
         // Dragging the floating window must never drag/settle the (scaled) bottom sheet below it.
         BottomSheetBehavior.from(holder).setDraggable(false);
         final android.view.ViewTreeObserver vto = root.getViewTreeObserver();
@@ -567,7 +629,7 @@ public class MainActivity extends AppCompatActivity {
         placeMiniPlayer();
         holder.post(this::placeMiniPlayer);
         overlay.setVisibility(View.VISIBLE);
-        overlay.bringToFront();
+        keepMiniPlayerOverlayOnTop();
         updateMiniPlayPauseIcon();
     }
 
@@ -587,6 +649,12 @@ public class MainActivity extends AppCompatActivity {
         overlay.setVisibility(View.GONE);
         holder.setScaleX(1f);
         holder.setScaleY(1f);
+        holder.setClipToOutline(false);
+        if (miniPlayerHolderBackgroundSaved) {
+            holder.setBackground(miniPlayerOriginalHolderBackground);
+            miniPlayerOriginalHolderBackground = null;
+            miniPlayerHolderBackgroundSaved = false;
+        }
         holder.setTranslationX(0);
         holder.setTranslationY(0);
         final CoordinatorLayout.LayoutParams lp =
@@ -759,6 +827,7 @@ public class MainActivity extends AppCompatActivity {
         mainBinding.mainBottomNavigation.getMenu()
                 .findItem(R.id.main_navigation_history).setVisible(isHistoryEnabled);
         updateMainNavigationSelection();
+        keepMiniPlayerOverlayOnTop();
     }
 
     @Override
@@ -862,7 +931,7 @@ public class MainActivity extends AppCompatActivity {
         }
         switch (requestCode) {
             case PermissionHelper.DOWNLOADS_REQUEST_CODE:
-                NavigationHelper.openDownloads(this);
+                openDownloadsPage();
                 break;
             case PermissionHelper.DOWNLOAD_DIALOG_REQUEST_CODE:
                 final Fragment fragment = getSupportFragmentManager()
@@ -926,10 +995,11 @@ public class MainActivity extends AppCompatActivity {
             Log.d(TAG, "onCreateOptionsMenu() called with: menu = [" + menu + "]");
         }
         super.onCreateOptionsMenu(menu);
-        getMenuInflater().inflate(R.menu.menu_main_fragment, menu);
-
         final Fragment fragment =
                 getSupportFragmentManager().findFragmentById(R.id.fragment_holder);
+        getMenuInflater().inflate(fragment instanceof MissionsFragment
+                ? R.menu.download_menu : R.menu.menu_main_fragment, menu);
+
         if (!(fragment instanceof SearchFragment)) {
             toolbarLayoutBinding.toolbarSearchContainer.getRoot().setVisibility(View.GONE);
         }

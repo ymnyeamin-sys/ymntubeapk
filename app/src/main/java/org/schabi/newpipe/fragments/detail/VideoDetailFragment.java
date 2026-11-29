@@ -23,6 +23,7 @@ import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.database.ContentObserver;
 import android.graphics.Color;
+import android.graphics.Outline;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
@@ -36,6 +37,8 @@ import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.SurfaceView;
+import android.view.ViewOutlineProvider;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.WindowManager;
@@ -1648,13 +1651,38 @@ public final class VideoDetailFragment
         binding.tabLayout.setVisibility(visibility);
         final View root = binding.getRoot();
         if (mini) {
-            miniSavedBackground = root.getBackground();
-            root.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-            if (isPlayerAvailable()) {
-                player.UIs().get(MainPlayerUi.class).ifPresent(ui -> ui.hideControls(0, 0));
+            if (miniSavedBackground == null) {
+                miniSavedBackground = root.getBackground();
             }
+            root.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         } else if (miniSavedBackground != null) {
             root.setBackground(miniSavedBackground);
+            miniSavedBackground = null;
+        }
+
+        final View surface = binding.playerPlaceholder.findViewById(R.id.surfaceView);
+        if (surface instanceof SurfaceView) {
+            final float cornerRadius = TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_DIP, 12, getResources().getDisplayMetrics());
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                ((SurfaceView) surface).setCornerRadius(mini ? cornerRadius : 0f);
+            }
+            if (mini) {
+                surface.setOutlineProvider(new ViewOutlineProvider() {
+                    @Override
+                    public void getOutline(@NonNull final View view,
+                                           @NonNull final Outline outline) {
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(),
+                                cornerRadius);
+                    }
+                });
+            } else {
+                surface.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
+            }
+            surface.setClipToOutline(mini);
+        }
+        if (isPlayerAvailable()) {
+            player.UIs().get(MainPlayerUi.class).ifPresent(ui -> ui.setMiniPlayerMode(mini));
         }
     }
 

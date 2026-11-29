@@ -117,6 +117,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
 
     protected PlayerBinding binding;
     private final Handler controlsVisibilityHandler = new Handler(Looper.getMainLooper());
+    private boolean miniPlayerMode;
     @Nullable
     private SurfaceHolderCallback surfaceHolderCallback;
     boolean surfaceIsSetup = false;
@@ -722,10 +723,39 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     //region Controls showing / hiding
 
     public boolean isControlsVisible() {
-        return binding != null && binding.playbackControlRoot.getVisibility() == View.VISIBLE;
+        return !miniPlayerMode && binding != null
+                && binding.playbackControlRoot.getVisibility() == View.VISIBLE;
+    }
+
+    /** Enables or disables the compact in-app mini-player interaction mode. */
+    public void setMiniPlayerMode(final boolean mini) {
+        miniPlayerMode = mini;
+        controlsVisibilityHandler.removeCallbacksAndMessages(null);
+        if (binding == null) {
+            return;
+        }
+        binding.getRoot().setOnTouchListener(mini ? null : playerGestureListener);
+        if (mini) {
+            hideMiniPlayerControls();
+        } else {
+            binding.playbackControlRoot.setAlpha(1f);
+        }
+    }
+
+    private void hideMiniPlayerControls() {
+        binding.playbackControlRoot.animate().cancel();
+        binding.playbackControlRoot.setAlpha(0f);
+        binding.playbackControlRoot.setVisibility(View.GONE);
+        binding.playbackControlsShadow.setVisibility(View.GONE);
+        binding.playerTopShadow.setVisibility(View.GONE);
+        binding.playerBottomShadow.setVisibility(View.GONE);
     }
 
     public void showControlsThenHide() {
+        if (miniPlayerMode) {
+            hideMiniPlayerControls();
+            return;
+        }
         if (DEBUG) {
             Log.d(TAG, "showControlsThenHide() called");
         }
@@ -743,6 +773,10 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     }
 
     public void showControls(final long duration) {
+        if (miniPlayerMode) {
+            hideMiniPlayerControls();
+            return;
+        }
         if (DEBUG) {
             Log.d(TAG, "showControls() called");
         }
@@ -754,6 +788,10 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     }
 
     public void hideControls(final long duration, final long delay) {
+        if (miniPlayerMode) {
+            hideMiniPlayerControls();
+            return;
+        }
         if (DEBUG) {
             Log.d(TAG, "hideControls() called with: duration = [" + duration
                     + "], delay = [" + delay + "]");
@@ -770,6 +808,12 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     }
 
     public void showHideShadow(final boolean show, final long duration) {
+        if (miniPlayerMode) {
+            binding.playbackControlsShadow.setVisibility(View.GONE);
+            binding.playerTopShadow.setVisibility(View.GONE);
+            binding.playerBottomShadow.setVisibility(View.GONE);
+            return;
+        }
         animate(binding.playbackControlsShadow, show, duration, AnimationType.ALPHA, 0, null);
         animate(binding.playerTopShadow, show, duration, AnimationType.ALPHA, 0, null);
         animate(binding.playerBottomShadow, show, duration, AnimationType.ALPHA, 0, null);
@@ -1508,6 +1552,10 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
             }
 
             runnable.run();
+            if (miniPlayerMode) {
+                hideMiniPlayerControls();
+                return;
+            }
 
             // Manages the player controls after handling the view click.
             if (player.getCurrentState() == STATE_COMPLETED) {

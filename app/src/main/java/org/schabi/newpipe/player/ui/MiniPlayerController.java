@@ -29,6 +29,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.databinding.ViewMiniPlayerBinding;
+import org.schabi.newpipe.util.image.CoilHelper;
 import org.schabi.newpipe.player.PlayerService;
 import org.schabi.newpipe.player.notification.NotificationConstants;
 
@@ -47,8 +48,9 @@ public final class MiniPlayerController implements DefaultLifecycleObserver {
                 public void onStateChanged(@NonNull final View bottomSheet, final int newState) {
                     // Keep the full player immersive: the app's bottom navigation belongs
                     // to the Home screen and must not cover the player controls.
-                    navigation.setVisibility(newState == BottomSheetBehavior.STATE_EXPANDED
-                            ? View.GONE : View.VISIBLE);
+                    final boolean expanded = newState == BottomSheetBehavior.STATE_EXPANDED;
+                    navigation.setVisibility(expanded ? View.GONE : View.VISIBLE);
+                    setPlayerCoversApp(expanded);
                     // Hiding the sheet triggers VideoDetailFragment cleanup and stops playback.
                     updateVisibility();
                 }
@@ -157,6 +159,7 @@ public final class MiniPlayerController implements DefaultLifecycleObserver {
     public void onDestroy(@NonNull final LifecycleOwner owner) {
         onStop(owner);
         navigation.setVisibility(View.VISIBLE);
+        setPlayerCoversApp(false);
         MiniPlayerDismissal.removeListener(dismissalStateChangeListener);
         if (bottomSheetBehavior != null && bottomSheetCallbackRegistered) {
             bottomSheetBehavior.removeBottomSheetCallback(bottomSheetCallback);
@@ -172,6 +175,31 @@ public final class MiniPlayerController implements DefaultLifecycleObserver {
         final ViewGroup parent = (ViewGroup) binding.getRoot().getParent();
         if (parent != null) {
             parent.removeView(binding.getRoot());
+        }
+    }
+
+    /**
+     * While the full player is open it must cover the whole screen, otherwise the Home screen
+     * (category chips, feed) shows through the strip where the bottom navigation used to be.
+     */
+    private void setPlayerCoversApp(final boolean covers) {
+        final ViewGroup.LayoutParams params = playerSheet.getLayoutParams();
+        if (params instanceof ViewGroup.MarginLayoutParams) {
+            final ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) params;
+            final int bottom = covers ? 0 : Math.round(
+                    56 * activity.getResources().getDisplayMetrics().density);
+            if (margins.bottomMargin != bottom) {
+                margins.bottomMargin = bottom;
+                playerSheet.setLayoutParams(margins);
+            }
+        }
+        final View holder = activity.findViewById(R.id.fragment_holder);
+        if (holder != null) {
+            holder.setVisibility(covers ? View.INVISIBLE : View.VISIBLE);
+        }
+        final View toolbar = activity.findViewById(R.id.toolbar_layout);
+        if (toolbar != null) {
+            toolbar.setVisibility(covers ? View.INVISIBLE : View.VISIBLE);
         }
     }
 
@@ -323,8 +351,15 @@ public final class MiniPlayerController implements DefaultLifecycleObserver {
 
             final Bitmap artwork = MiniPlayerMetadata.artwork(metadata);
             if (artwork == null) {
-                binding.miniPlayerThumbnail.setImageResource(
-                        R.drawable.placeholder_thumbnail_video);
+                final android.net.Uri iconUri = metadata == null ? null
+                        : MiniPlayerMetadata.iconUri(metadata);
+                if (iconUri == null) {
+                    binding.miniPlayerThumbnail.setImageResource(
+                            R.drawable.placeholder_thumbnail_video);
+                } else {
+                    CoilHelper.INSTANCE.loadThumbnail(binding.miniPlayerThumbnail,
+                            iconUri.toString());
+                }
             } else {
                 binding.miniPlayerThumbnail.setImageBitmap(artwork);
             }

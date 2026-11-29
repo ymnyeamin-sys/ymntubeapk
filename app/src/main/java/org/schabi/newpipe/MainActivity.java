@@ -345,7 +345,7 @@ public class MainActivity extends AppCompatActivity {
         final Fragment fragment = getSupportFragmentManager()
                 .findFragmentById(R.id.fragment_holder);
         toolbarLayoutBinding.toolbarBrandLogo.setVisibility(
-                fragment instanceof SearchFragment ? View.GONE : View.VISIBLE);
+                fragment instanceof MainFragment ? View.VISIBLE : View.GONE);
     }
 
     private void setMainNavigationSelection(final int itemId) {

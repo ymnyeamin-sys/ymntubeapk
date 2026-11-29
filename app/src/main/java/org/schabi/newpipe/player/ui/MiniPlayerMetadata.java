@@ -45,6 +45,20 @@ final class MiniPlayerMetadata {
     }
 
     @Nullable
+    static android.net.Uri iconUri(@Nullable final MediaMetadataCompat metadata) {
+        if (metadata == null) {
+            return null;
+        }
+        final String uri = metadata.getString(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON_URI);
+        final String art = metadata.getString(MediaMetadataCompat.METADATA_KEY_ART_URI);
+        final String albumArt = metadata.getString(MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI);
+        final String chosen = uri != null && !uri.isEmpty() ? uri
+                : art != null && !art.isEmpty() ? art
+                : albumArt != null && !albumArt.isEmpty() ? albumArt : null;
+        return chosen == null ? null : android.net.Uri.parse(chosen);
+    }
+
+    @Nullable
     private static CharSequence getNonEmptyText(@Nullable final CharSequence value) {
         return value == null || value.toString().trim().isEmpty() ? null : value;
     }

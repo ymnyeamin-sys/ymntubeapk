@@ -21,6 +21,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.evernote.android.state.State;
 
+import org.schabi.newpipe.MainActivity;
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.database.history.model.StreamHistoryEntry;
 import org.schabi.newpipe.error.UserAction;
@@ -46,6 +47,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import io.reactivex.rxjava3.core.Flowable;
 import io.reactivex.rxjava3.core.Single;
@@ -58,6 +60,11 @@ import io.reactivex.rxjava3.schedulers.Schedulers;
  * Without any watch history it shows trending videos and a few popular topics.
  */
 public class RecommendedVideosFragment extends BaseListInfoFragment<InfoItem, HomeFeedInfo> {
+    @Nullable
+    private LinearLayout chipsContainer;
+    @Nullable
+    private RecyclerView.OnScrollListener chromeScrollListener;
+
     private static final String TAG = RecommendedVideosFragment.class.getSimpleName();
     private static final int MAX_HISTORY_ITEMS_TO_ANALYZE = 10;
     private static final int RECENT_VIDEOS_FOR_RELATED = 3;
@@ -208,7 +215,49 @@ public class RecommendedVideosFragment extends BaseListInfoFragment<InfoItem, Ho
                         updateRecommendationColumnCount();
         itemsList.addOnLayoutChangeListener(recommendationLayoutChangeListener);
         itemsList.post(this::updateRecommendationColumnCount);
-        setupChips(rootView);
+        attachChromeScrollListener();
+    }
+
+    @Nullable
+    @Override
+    protected Supplier<View> getListHeaderSupplier() {
+        // The category chips are the first row of the feed, so they scroll away like on YouTube.
+        return () -> {
+            final View header = LayoutInflater.from(requireContext())
+                    .inflate(R.layout.home_chips_header, null, false);
+            header.setLayoutParams(new RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            chipsContainer = header.findViewById(R.id.home_chips);
+            setupChips();
+            return header;
+        };
+    }
+
+    /** Hides the top bar and bottom navigation while scrolling down, like YouTube. */
+    private void attachChromeScrollListener() {
+        chromeScrollListener = new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull final RecyclerView recyclerView,
+                                   final int dx, final int dy) {
+                if (!(activity instanceof MainActivity)) {
+                    return;
+                }
+                if (dy > 12) {
+                    ((MainActivity) activity).setHomeChromeHidden(true);
+                } else if (dy < -12 || !recyclerView.canScrollVertically(-1)) {
+                    ((MainActivity) activity).setHomeChromeHidden(false);
+                }
+            }
+        };
+        itemsList.addOnScrollListener(chromeScrollListener);
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        if (activity instanceof MainActivity) {
+            ((MainActivity) activity).setHomeChromeHidden(false);
+        }
     }
 
     @Override
@@ -217,13 +266,18 @@ public class RecommendedVideosFragment extends BaseListInfoFragment<InfoItem, Ho
             itemsList.removeOnLayoutChangeListener(recommendationLayoutChangeListener);
             recommendationLayoutChangeListener = null;
         }
+        if (chromeScrollListener != null && itemsList != null) {
+            itemsList.removeOnScrollListener(chromeScrollListener);
+            chromeScrollListener = null;
+        }
+        chipsContainer = null;
         super.onDestroyView();
     }
 
     // region Category chips
 
-    private void setupChips(final View rootView) {
-        final LinearLayout container = rootView.findViewById(R.id.home_chips);
+    private void setupChips() {
+        final LinearLayout container = chipsContainer;
         if (container == null) {
             return;
         }
@@ -246,8 +300,7 @@ public class RecommendedVideosFragment extends BaseListInfoFragment<InfoItem, Ho
         }
         selectedChipIndex = index;
 
-        final View root = getView();
-        final LinearLayout container = root == null ? null : root.findViewById(R.id.home_chips);
+        final LinearLayout container = chipsContainer;
         if (container != null) {
             for (int i = 0; i < container.getChildCount(); i++) {
                 container.getChildAt(i).setSelected(i == index);

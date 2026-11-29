@@ -30,11 +30,21 @@ public class StreamCardInfoItemHolder extends StreamInfoItemHolder {
             final StreamInfoItem item = (StreamInfoItem) infoItem;
             final java.util.List<org.schabi.newpipe.extractor.Image> uploaderAvatars =
                     item.getUploaderAvatars();
-            if (uploaderAvatars == null || uploaderAvatars.isEmpty()) {
-                // Some extractors do not provide channel avatars; keep the card bind null-safe.
+            final java.util.List<org.schabi.newpipe.extractor.Image> validAvatars =
+                    new java.util.ArrayList<>();
+            if (uploaderAvatars != null) {
+                // Extractors may return a non-empty list containing null entries.
+                for (final org.schabi.newpipe.extractor.Image avatar : uploaderAvatars) {
+                    if (avatar != null && avatar.getUrl() != null && !avatar.getUrl().isEmpty()) {
+                        validAvatars.add(avatar);
+                    }
+                }
+            }
+
+            if (validAvatars.isEmpty()) {
                 itemUploaderAvatarView.setImageResource(R.drawable.placeholder_person);
             } else {
-                CoilHelper.INSTANCE.loadAvatar(itemUploaderAvatarView, uploaderAvatars);
+                CoilHelper.INSTANCE.loadAvatar(itemUploaderAvatarView, validAvatars);
             }
         }
     }

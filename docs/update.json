@@ -1,14 +1,15 @@
 {
   "packageName": "ymn.ymntube.studio",
-  "versionName": "1.2.7",
-  "versionCode": 127,
+  "versionName": "1.2.8",
+  "versionCode": 128,
   "mode": "force",
-  "downloadUrl": "https://github.com/ymnyeamin-sys/ymntubeapk/releases/download/v1.2.7-127-1795975365894/YmnTube_universal_1.2.7_release.apk",
-  "sha256": "b91ee9935f3c4b82f9251f0c2db609a52a6c77c34d389d94045bd2d99d7bdd0e",
-  "releaseNotes": "YMN_MODE=force\n\nTemon kichu na",
-  "releaseTag": "v1.2.7-127-1795975365894",
-  "publishedAt": "2026-12-03T12:50:59Z",
-  "releaseUrl": "https://github.com/ymnyeamin-sys/ymntubeapk/releases/tag/v1.2.7-127-1795975365894",
-  "apkName": "YmnTube_universal_1.2.7_release.apk",
-  "apkSize": 52264122
+  "downloadUrl": "https://github.com/ymnyeamin-sys/ymntubeapk/releases/download/v1.3.0-130-1795975365854/YmnTube_universal_1.2.8_release.apk",
+  "sha256": "65debfbece36ba8e63f444420c68090254fbea567cfed113b0217333a10817c6",
+  "releaseNotes": "YMN_MODE=force\r\n**Full Changelog**: https://github.com/ymnyeamin-sys/ymntubeapk/compare/v1.2.7-127-1795975365894...v1.3.0-130-1795975365854",
+  "releaseTag": "v1.3.0-130-1795975365854",
+  "publishedAt": "2026-12-03T13:37:12Z",
+  "releaseUrl": "https://github.com/ymnyeamin-sys/ymntubeapk/releases/tag/v1.3.0-130-1795975365854",
+  "apkName": "YmnTube_universal_1.2.8_release.apk",
+  "apkSize": 52263954,
+  "downloadCount": 0
 }
